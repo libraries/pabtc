@@ -4,7 +4,7 @@ import pabtc
 pabtc.config.current = pabtc.config.mainnet
 
 for _ in range(1 << 32):
-    prikey = pabtc.core.PriKey.random()
+    prikey = pabtc.secp256k1_key.PriKey.random()
     pubkey = prikey.pubkey()
     addr = pabtc.core.Address.p2pkh(pubkey.hash())
     print(prikey, addr)

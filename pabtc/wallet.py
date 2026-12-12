@@ -132,7 +132,7 @@ class Signer(abc.ABC):
 
 
 class Signerp2pkh(Signer):
-    def __init__(self, prikey: pabtc.core.PriKey) -> None:
+    def __init__(self, prikey: pabtc.secp256k1_key.PriKey) -> None:
         self.prikey = prikey
         self.pubkey = self.prikey.pubkey()
         self.script = pabtc.core.ScriptPubKey.p2pkh(self.pubkey.hash())
@@ -158,11 +158,11 @@ class Signerp2pkh(Signer):
 
 
 class Signerp2shp2ms(Signer):
-    def __init__(self, prikey: list[pabtc.core.PriKey], pubkey: list[pabtc.core.PubKey]) -> None:
+    def __init__(self, prikey: list[pabtc.secp256k1_key.PriKey], pubkey: list[pabtc.secp256k1_key.PubKey]) -> None:
         self.prikey = prikey
         self.pubkey = pubkey
         self.redeem = pabtc.core.ScriptPubKey.p2ms(len(prikey), pubkey)
-        self.redeem_hash = pabtc.core.hash160(self.redeem)
+        self.redeem_hash = pabtc.hash.hash160(self.redeem)
         self.script = pabtc.core.ScriptPubKey.p2sh(self.redeem_hash)
         self.addr = pabtc.core.Address.p2sh(self.redeem_hash)
 
@@ -190,7 +190,7 @@ class Signerp2shp2ms(Signer):
 
 
 class Signerp2shp2wpkh(Signer):
-    def __init__(self, prikey: pabtc.core.PriKey) -> None:
+    def __init__(self, prikey: pabtc.secp256k1_key.PriKey) -> None:
         self.prikey = prikey
         self.pubkey = prikey.pubkey()
         self.script = pabtc.core.ScriptPubKey.p2sh_p2wpkh(self.pubkey.hash())
@@ -218,7 +218,7 @@ class Signerp2shp2wpkh(Signer):
 
 
 class Signerp2wpkh(Signer):
-    def __init__(self, prikey: pabtc.core.PriKey) -> None:
+    def __init__(self, prikey: pabtc.secp256k1_key.PriKey) -> None:
         self.prikey = prikey
         self.pubkey = prikey.pubkey()
         self.script = pabtc.core.ScriptPubKey.p2wpkh(self.pubkey.hash())
@@ -245,11 +245,11 @@ class Signerp2wpkh(Signer):
 
 
 class Signerp2wshp2ms(Signer):
-    def __init__(self, prikey: list[pabtc.core.PriKey], pubkey: list[pabtc.core.PubKey]) -> None:
+    def __init__(self, prikey: list[pabtc.secp256k1_key.PriKey], pubkey: list[pabtc.secp256k1_key.PubKey]) -> None:
         self.prikey = prikey
         self.pubkey = pubkey
         self.redeem = pabtc.core.ScriptPubKey.p2ms(len(prikey), pubkey)
-        self.redeem_hash = pabtc.core.hashwsh(self.redeem)
+        self.redeem_hash = pabtc.hash.sha256(self.redeem)
         self.script = pabtc.core.ScriptPubKey.p2wsh(self.redeem_hash)
         self.addr = pabtc.core.Address.p2wsh(self.redeem_hash)
 
@@ -280,12 +280,12 @@ class Signerp2wshp2ms(Signer):
 
 
 class Signerp2tr(Signer):
-    def __init__(self, prikey: pabtc.core.PriKey, merkle: bytearray) -> None:
+    def __init__(self, prikey: pabtc.secp256k1_key.PriKey, merkle: bytearray) -> None:
         self.prikey = prikey
         self.pubkey = prikey.pubkey()
         self.merkle = merkle
-        self.prikey_tweak = pabtc.core.PriKey.fr_decode(pabtc.taproot.prikey_tweak(self.prikey.fr(), self.merkle))
-        self.pubkey_tweak = pabtc.core.PubKey.pt_decode(pabtc.taproot.pubkey_tweak(self.pubkey.pt(), merkle))
+        self.prikey_tweak = pabtc.secp256k1_key.PriKey.ec_decode(pabtc.taproot.prikey_tweak(self.prikey.ec(), self.merkle))
+        self.pubkey_tweak = pabtc.secp256k1_key.PubKey.ec_decode(pabtc.taproot.pubkey_tweak(self.pubkey.ec(), merkle))
         self.script = pabtc.core.ScriptPubKey.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
         self.addr = pabtc.core.Address.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
 

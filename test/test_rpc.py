@@ -3,7 +3,7 @@ import pabtc
 
 def test_generate_to_address():
     pabtc.config.current = pabtc.config.develop
-    prikey = pabtc.core.PriKey(1)
+    prikey = pabtc.secp256k1_key.PriKey(1)
     pubkey = prikey.pubkey()
     addr = pabtc.core.Address.p2wpkh(pubkey.hash())
     hash = pabtc.rpc.generate_to_address(4, addr)
@@ -23,7 +23,7 @@ def test_get_block_count():
 
 def test_sign_message_with_privkey():
     pabtc.config.current = pabtc.config.develop
-    prikey = pabtc.core.PriKey(1)
+    prikey = pabtc.secp256k1_key.PriKey(1)
     pubkey = prikey.pubkey()
     sigs = pabtc.rpc.sign_message_with_privkey(prikey.wif(), 'my message')
     assert pabtc.core.Message('my message').pubkey(sigs) == pubkey
@@ -31,7 +31,7 @@ def test_sign_message_with_privkey():
 
 def test_validate_address():
     pabtc.config.current = pabtc.config.develop
-    prikey = pabtc.core.PriKey(1)
+    prikey = pabtc.secp256k1_key.PriKey(1)
     pubkey = prikey.pubkey()
     addr = pabtc.core.Address.p2pkh(pubkey.hash())
     rets = pabtc.rpc.validate_address(addr)
@@ -48,7 +48,7 @@ def test_validate_address():
     assert rets['isvalid'] is True
     assert rets['address'] == addr
     assert rets['scriptPubKey'] == pabtc.core.ScriptPubKey.address(addr).hex()
-    pubkey_p2tr = bytearray(pabtc.taproot.pubkey_tweak(pubkey.pt(), bytearray()).x.n.to_bytes(32))
+    pubkey_p2tr = bytearray(pabtc.taproot.pubkey_tweak(pubkey.ec(), bytearray()).x.n.to_bytes(32))
     addr = pabtc.core.Address.p2tr(pubkey_p2tr)
     rets = pabtc.rpc.validate_address(addr)
     assert rets['isvalid'] is True
@@ -58,7 +58,7 @@ def test_validate_address():
 
 def test_verify_message():
     pabtc.config.current = pabtc.config.develop
-    prikey = pabtc.core.PriKey(1)
+    prikey = pabtc.secp256k1_key.PriKey(1)
     pubkey = prikey.pubkey()
     addr = pabtc.core.Address.p2pkh(pubkey.hash())
     sigs = pabtc.core.Message('my message').sign(prikey)

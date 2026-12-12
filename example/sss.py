@@ -1,5 +1,4 @@
 import argparse
-import secrets
 
 import pabtc
 
@@ -31,7 +30,7 @@ def polysum(coeffs: list[Fq], x: Fq) -> Fq:
 
 def produce(secret: Fq, m: int, n: int) -> list[list[Fq]]:
     # Degree-(m-1) polynomial: f(x) = secret + a1*x + ... + a_{m-1}*x^{m-1}
-    coeffs = [secret] + [Fq(secrets.randbelow(Fq.p - 1) + 1) for _ in range(m - 1)]
+    coeffs = [secret] + [Fq.random() for _ in range(m - 1)]
     shares = []
     for i in range(1, n + 1):
         y = polysum(coeffs, Fq(i))

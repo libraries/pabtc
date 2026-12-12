@@ -16,9 +16,9 @@ if args.net == 'mainnet':
 if args.net == 'testnet':
     pabtc.config.current = pabtc.config.testnet
 
-prikey = pabtc.core.PriKey(int(args.prikey, 0))
+prikey = pabtc.secp256k1_key.PriKey(int(args.prikey, 0))
 pubkey = prikey.pubkey()
-pubkey_p2tr = bytearray(pabtc.taproot.pubkey_tweak(pubkey.pt(), bytearray()).x.n.to_bytes(32))
+pubkey_p2tr = bytearray(pabtc.taproot.pubkey_tweak(pubkey.ec(), bytearray()).x.n.to_bytes(32))
 
 print('p2pkh      ', pabtc.core.Address.p2pkh(pubkey.hash()))
 print('p2sh-p2wpkh', pabtc.core.Address.p2sh_p2wpkh(pubkey.hash()))

@@ -1,5 +1,4 @@
 import hashlib
-import secrets
 
 import pabtc.secp256k1
 
@@ -35,7 +34,7 @@ def sign(prikey: pabtc.secp256k1.Fr, m: pabtc.secp256k1.Fr) -> tuple[pabtc.secp2
     # Sign message m with private key prikey.
     prikey = prikey_implicit(prikey)
     pubkey = pabtc.secp256k1.G * prikey
-    k = prikey_implicit(pabtc.secp256k1.Fr(max(1, secrets.randbelow(pabtc.secp256k1.N))))
+    k = prikey_implicit(pabtc.secp256k1.Fr.random())
     r = pabtc.secp256k1.G * k
     e_data = bytearray(r.x.n.to_bytes(32) + pubkey.x.n.to_bytes(32) + m.n.to_bytes(32))
     e_hash = hash('BIP0340/challenge', e_data)
