@@ -584,7 +584,7 @@ class HashType:
         self.i = n & sighash_anyone_can_pay
         self.o = n & 0x3
         if n == sighash_default:
-            self.i = sighash_all
+            self.o = sighash_all
 
 
 class OutPoint:
