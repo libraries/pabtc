@@ -83,6 +83,11 @@ class PriKey:
         r, s = pabtc.secp256k1_schnorr.sign(pabtc.secp256k1.Fr(self.n), m)
         return bytearray(r.x.n.to_bytes(32) + s.n.to_bytes(32))
 
+    def tr(self, merkle: bytearray) -> PriKey:
+        # Get the taproot tweaked private key corresponding to the internal private key and the taproot tree merkle
+        # root.
+        return PriKey.ec_decode(pabtc.secp256k1_taproot.prikey_tweak(self.ec(), merkle))
+
     def wif(self) -> str:
         # Convert the private key to wallet import format. This is the format supported by most third-party wallets.
         # See https://en.bitcoin.it/wiki/Wallet_import_format
@@ -168,6 +173,6 @@ class PubKey:
                 y = -y % pabtc.secp256k1.P
         return PubKey(x, y)
 
-    def tr(self, merkle: bytearray) -> bytearray:
+    def tr(self, merkle: bytearray) -> PubKey:
         # Get the taproot output key corresponding to the internal public key and the taproot tree merkle root.
-        return bytearray(pabtc.secp256k1_taproot.pubkey_tweak(self.ec(), merkle).x.n.to_bytes(32))
+        return PubKey.ec_decode(pabtc.secp256k1_taproot.pubkey_tweak(self.ec(), merkle))
