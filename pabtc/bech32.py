@@ -89,6 +89,7 @@ def re_arrange_8(buf: bytearray) -> bytearray:
             bit -= 8
             ret.append((acc >> bit) & max_val)
     assert bit < 5
+    assert not acc & ((1 << bit) - 1)
     return ret
 
 
