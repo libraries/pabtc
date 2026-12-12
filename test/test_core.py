@@ -2,6 +2,7 @@ import random
 import string
 
 import pabtc
+import pytest
 
 
 def test_address_p2pkh():
@@ -256,3 +257,32 @@ def test_transaction():
     assert tx.locktime == 0
     assert tx.weight() == 569
     assert tx.txid() == bytearray.fromhex('7761f9d1ecbcf9c129802aaadfdfec38419aa441519d94bc5b21968630006246')
+
+
+def test_transaction_digest_legacy():
+    tx = pabtc.core.Transaction(
+        2,
+        [
+            pabtc.core.TxIn(pabtc.core.OutPoint(bytearray([1]) * 32, 0), bytearray([0x51]), 0xfffffffe, []),
+            pabtc.core.TxIn(pabtc.core.OutPoint(bytearray([2]) * 32, 1), bytearray([0x52]), 0xfffffffd, []),
+        ],
+        [
+            pabtc.core.TxOut(1000, bytearray([0x51])),
+            pabtc.core.TxOut(1001, bytearray([0x51])),
+        ],
+        0,
+    )
+    digest = tx.digest_legacy(0, pabtc.core.sighash_all, bytearray([0x51]))
+    assert digest.hex() == '7140b2a28fc71110cc90ca31f7cf6859f068a6fcf5b2a92b9eb56e0a46702113'
+    digest = tx.digest_legacy(0, pabtc.core.sighash_none, bytearray([0x51]))
+    assert digest.hex() == 'eef307e204a9f2483660e8b3fd5c8489efcce652a17b7562af88689420960425'
+    digest = tx.digest_legacy(0, pabtc.core.sighash_single, bytearray([0x51]))
+    assert digest.hex() == '890e71eb9b56b68e07cc3c0d6fb722d279f4ec4f4a38aa3f7b28b4533c115cac'
+    digest = tx.digest_legacy(1, pabtc.core.sighash_single, bytearray([0x51]))
+    assert digest.hex() == 'ade1ecf6f0b5acf7a0153388c68d15f23aed72ac963e2327ddde8dc8367b90c7'
+    digest = tx.digest_legacy(0, pabtc.core.sighash_none | pabtc.core.sighash_anyone_can_pay, bytearray([0x51]))
+    assert digest.hex() == 'b462ff03965bb629e0a724d4ff407a2557c8384c0f7417227e41483aff303d4a'
+    digest = tx.digest_legacy(0, pabtc.core.sighash_single | pabtc.core.sighash_anyone_can_pay, bytearray([0x51]))
+    assert digest.hex() == '644e55b693287ef23d79b526d14be0dd546750849c12c6b87dbebda8197af24a'
+    digest = tx.digest_legacy(1, pabtc.core.sighash_single | pabtc.core.sighash_anyone_can_pay, bytearray([0x51]))
+    assert digest.hex() == '29d3dc08cb2432ea76ec78c40f43cb3c67e63631bb366a1046a5698901a45345'

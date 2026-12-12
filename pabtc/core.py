@@ -720,18 +720,23 @@ class Transaction:
         # The legacy signing algorithm is used to create signatures that will unlock non-segwit locking scripts.
         # See: https://learnmeabitcoin.com/technical/keys/signature/
         ht = HashType(hash_type)
+        if ht.o == sighash_single and i >= len(self.vout):
+            # Consensus requires this historical constant; it does not commit to the transaction.
+            return bytearray([1]) + bytearray(31)
         tx = self.copy()
-        for e in tx.vin:
+        for j, e in enumerate(tx.vin):
             e.script_sig = bytearray()
+            if j != i and ht.o in [sighash_none, sighash_single]:
+                e.sequence = 0
         # Put the script_pubkey as a placeholder in the script_sig. If the output is a p2sh output, then we need to use
         # the redeem script.
         tx.vin[i].script_sig = script_code
-        if ht.i == sighash_anyone_can_pay:
-            tx.vin = [tx.vin[i]]
         if ht.o == sighash_none:
             tx.vout = []
         if ht.o == sighash_single:
-            tx.vout = [tx.vout[i]]
+            tx.vout = [TxOut(0xffffffffffffffff, bytearray()) for _ in range(i)] + [tx.vout[i]]
+        if ht.i == sighash_anyone_can_pay:
+            tx.vin = [tx.vin[i]]
         data = tx.serialize_legacy()
         # Append signature hash type to transaction data. The most common is SIGHASH_ALL (0x01), which indicates that
         # the signature covers all of the inputs and outputs in the transaction. This means that nobody else can add
