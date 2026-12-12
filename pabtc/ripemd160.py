@@ -79,7 +79,7 @@ def function(x: int, y: int, z: int, i: int) -> int:
     raise Exception('unreachable')
 
 
-def compress(state: list[int], block: list[int]):
+def compress(state: list[int], block: list[int]) -> None:
     # Compress state with block."""
     # L path variables.
     h0 = state[0]
@@ -112,13 +112,14 @@ def compress(state: list[int], block: list[int]):
 class Ripemd160:
     # Ripemd160 hasher.
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.cache = bytearray()
         self.count = 0
         # Initialize state.
         self.state = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0]
 
-    def update(self, data: bytearray | bytes):
+    def update(self, data: bytearray) -> None:
+        assert isinstance(data, bytearray)
         self.cache.extend(data)
         self.count += len(data) * 8
         for _ in range(1 << 32):
@@ -128,7 +129,6 @@ class Ripemd160:
             self.cache = self.cache[0x40:]
             # Process full 64-byte blocks in the input.
             compress(self.state, list(full_block))
-        return self
 
     def digest(self) -> bytearray:
         # Construct final blocks (with padding and size).
