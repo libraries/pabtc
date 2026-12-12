@@ -1,7 +1,7 @@
 import pabtc
 
-pub1 = pabtc.core.PriKey(1).pubkey()
-pub2 = pabtc.core.PriKey(2).pubkey()
+pub1 = pabtc.secp256k1_key.PriKey(1).pubkey()
+pub2 = pabtc.secp256k1_key.PriKey(2).pubkey()
 
 pabtc.rpc.call('createwallet', ['main', True, True, None, None, None, True])
 for d in [

@@ -2,19 +2,18 @@ import random
 import string
 
 import pabtc
-import pytest
 
 
 def test_address_p2pkh():
     pabtc.config.current = pabtc.config.mainnet
-    pubkey_hash = pabtc.core.PriKey(1).pubkey().hash()
+    pubkey_hash = pabtc.secp256k1_key.PriKey(1).pubkey().hash()
     addr = pabtc.core.Address.p2pkh(pubkey_hash)
     assert addr == '1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH'
     pubkey_hash = bytearray.fromhex('f587ce33cf12ff1dd4cf3b3f861b22785315335f')
     addr = pabtc.core.Address.p2pkh(pubkey_hash)
     assert addr == '1PPFEvrSYyLBFBTqnDVujY15fLMg1i8H43'
     pabtc.config.current = pabtc.config.testnet
-    pubkey_hash = pabtc.core.PriKey(1).pubkey().hash()
+    pubkey_hash = pabtc.secp256k1_key.PriKey(1).pubkey().hash()
     addr = pabtc.core.Address.p2pkh(pubkey_hash)
     assert addr == 'mrCDrCybB6J1vRfbwM5hemdJz73FwDBC8r'
 
@@ -32,21 +31,21 @@ def test_address_p2sh():
     redeem.extend(pabtc.opcode.op_pushdata(pubkey))
     redeem.append(pabtc.opcode.op_1)
     redeem.append(pabtc.opcode.op_checkmultisig)
-    redeem_hash = pabtc.core.hash160(redeem)
+    redeem_hash = pabtc.hash.hash160(redeem)
     addr = pabtc.core.Address.p2sh(redeem_hash)
     assert addr == '3P14159f73E4gFr7JterCCQh9QjiTjiZrG'
 
 
 def test_address_p2sh_p2ms():
     pabtc.config.current = pabtc.config.mainnet
-    pubkey = [pabtc.core.PubKey.sec_decode(bytearray.fromhex(e)) for e in [
+    pubkey = [pabtc.secp256k1_key.PubKey.sec_decode(bytearray.fromhex(e)) for e in [
         '022afc20bf379bc96a2f4e9e63ffceb8652b2b6a097f63fbee6ecec2a49a48010e',
         '03a767c7221e9f15f870f1ad9311f5ab937d79fcaeee15bb2c722bca515581b4c0',
     ]]
     addr = pabtc.core.Address.p2sh_p2ms(1, pubkey)
     assert addr == '3CK4fEwbMP7heJarmU4eqA3sMbVJyEnU3V'
     pabtc.config.current = pabtc.config.develop
-    pubkey = [pabtc.core.PubKey.sec_decode(bytearray.fromhex(e)) for e in [
+    pubkey = [pabtc.secp256k1_key.PubKey.sec_decode(bytearray.fromhex(e)) for e in [
         '03150176a55b6d77eec5740c1f87f434cf416d5bbde1704bd816288a4466afb7bb',
         '02c3b2d3baf90e559346895b43253407fbb345c146910837b61f301f4c9a7edfe5',
         '02c6e3e94f7ff77457da9e76cf0779ca7c1e8575db064a2ea55400e6a9d8190225',
@@ -57,11 +56,11 @@ def test_address_p2sh_p2ms():
 
 def test_address_p2sh_p2wpkh():
     pabtc.config.current = pabtc.config.mainnet
-    pubkey_hash = pabtc.core.PriKey(1).pubkey().hash()
+    pubkey_hash = pabtc.secp256k1_key.PriKey(1).pubkey().hash()
     addr = pabtc.core.Address.p2sh_p2wpkh(pubkey_hash)
     assert addr == '3JvL6Ymt8MVWiCNHC7oWU6nLeHNJKLZGLN'
     pabtc.config.current = pabtc.config.testnet
-    pubkey_hash = pabtc.core.PriKey(1).pubkey().hash()
+    pubkey_hash = pabtc.secp256k1_key.PriKey(1).pubkey().hash()
     addr = pabtc.core.Address.p2sh_p2wpkh(pubkey_hash)
     assert addr == '2NAUYAHhujozruyzpsFRP63mbrdaU5wnEpN'
 
@@ -75,26 +74,26 @@ def test_address_p2sh_p2wsh():
 
 def test_address_p2wpkh():
     pabtc.config.current = pabtc.config.mainnet
-    pubkey_hash = pabtc.core.PriKey(1).pubkey().hash()
+    pubkey_hash = pabtc.secp256k1_key.PriKey(1).pubkey().hash()
     addr = pabtc.core.Address.p2wpkh(pubkey_hash)
     assert addr == 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'
     pubkey_hash = bytearray.fromhex('841b80d2cc75f5345c482af96294d04fdd66b2b7')
     addr = pabtc.core.Address.p2wpkh(pubkey_hash)
     assert addr == 'bc1qssdcp5kvwh6nghzg9tuk99xsflwkdv4hgvq58q'
     pabtc.config.current = pabtc.config.testnet
-    pubkey_hash = pabtc.core.PriKey(1).pubkey().hash()
+    pubkey_hash = pabtc.secp256k1_key.PriKey(1).pubkey().hash()
     addr = pabtc.core.Address.p2wpkh(pubkey_hash)
     assert addr == 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx'
 
 
 def test_address_p2wsh():
     pabtc.config.current = pabtc.config.mainnet
-    redeem = pabtc.core.ScriptPubKey.p2ms(2, [pabtc.core.PubKey.sec_decode(bytearray.fromhex(e)) for e in [
+    redeem = pabtc.core.ScriptPubKey.p2ms(2, [pabtc.secp256k1_key.PubKey.sec_decode(bytearray.fromhex(e)) for e in [
         '03848e308569b644372a5eb26665f1a8c34ca393c130b376db2fae75c43500013c',
         '03cec1ee615c17e06d4f4b0a08617dffb8e568936bdff18fb057832a58ad4d1b75',
         '03eed7ae80c34d70f5ba93f93965f69f3c691da0f4607f242f4fd6c7a48789233e',
     ]])
-    redeem_hash = pabtc.core.hashwsh(redeem)
+    redeem_hash = pabtc.hash.sha256(redeem)
     assert redeem_hash.hex() == '65f91a53cb7120057db3d378bd0f7d944167d43a7dcbff15d6afc4823f1d3ed3'
     addr = pabtc.core.Address.p2wsh(redeem_hash)
     assert addr == 'bc1qvhu3557twysq2ldn6dut6rmaj3qk04p60h9l79wk4lzgy0ca8mfsnffz65'
@@ -102,7 +101,7 @@ def test_address_p2wsh():
 
 def test_address_p2wsh_p2ms():
     pabtc.config.current = pabtc.config.mainnet
-    pubkey = [pabtc.core.PubKey.sec_decode(bytearray.fromhex(e)) for e in [
+    pubkey = [pabtc.secp256k1_key.PubKey.sec_decode(bytearray.fromhex(e)) for e in [
         '03848e308569b644372a5eb26665f1a8c34ca393c130b376db2fae75c43500013c',
         '03cec1ee615c17e06d4f4b0a08617dffb8e568936bdff18fb057832a58ad4d1b75',
         '03eed7ae80c34d70f5ba93f93965f69f3c691da0f4607f242f4fd6c7a48789233e',
@@ -113,9 +112,9 @@ def test_address_p2wsh_p2ms():
 
 def test_address_p2tr():
     pabtc.config.current = pabtc.config.mainnet
-    prikey = pabtc.core.PriKey(1)
+    prikey = pabtc.secp256k1_key.PriKey(1)
     pubkey = prikey.pubkey()
-    pubkey_p2tr = bytearray(pabtc.taproot.pubkey_tweak(pubkey.pt(), bytearray()).x.n.to_bytes(32))
+    pubkey_p2tr = bytearray(pabtc.taproot.pubkey_tweak(pubkey.ec(), bytearray()).x.n.to_bytes(32))
     addr = pabtc.core.Address.p2tr(pubkey_p2tr)
     assert addr == 'bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9'
     pabtc.config.current = pabtc.config.testnet
@@ -176,59 +175,13 @@ def test_address_script_pubkey():
         assert pabtc.core.ScriptPubKey.address(addr) == script_pubkey
 
 
-def test_hash160():
-    hash = pabtc.core.hash160(bytearray([0, 1, 2, 3]))
-    assert hash.hex() == '3c3fa3d4adcaf8f52d5b1843975e122548269937'
-
-
 def test_message():
     for _ in range(4):
-        prikey = pabtc.core.PriKey.random()
+        prikey = pabtc.secp256k1_key.PriKey.random()
         pubkey = prikey.pubkey()
         msg = pabtc.core.Message(''.join(random.choice(string.ascii_letters) for _ in range(random.randint(0, 1024))))
         sig = msg.sign(prikey)
         assert msg.pubkey(sig) == pubkey
-
-
-def test_prikey():
-    prikey = pabtc.core.PriKey(1)
-    pubkey = prikey.pubkey()
-    assert pubkey.x == 0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798
-    assert pubkey.y == 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8
-
-
-def test_prikey_wif():
-    pabtc.config.current = pabtc.config.mainnet
-    prikey = pabtc.core.PriKey(1)
-    assert prikey.wif() == 'KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn'
-    assert prikey == pabtc.core.PriKey.wif_decode(prikey.wif())
-    pabtc.config.current = pabtc.config.testnet
-    assert prikey.wif() == 'cMahea7zqjxrtgAbB7LSGbcQUr1uX1ojuat9jZodMN87JcbXMTcA'
-    assert prikey == pabtc.core.PriKey.wif_decode(prikey.wif())
-
-
-def test_pubkey_sec():
-    pubkey = pabtc.core.PubKey(
-        0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798,
-        0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8
-    )
-    assert pubkey.sec().hex() == '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798'
-
-
-def test_pubkey_sec_read():
-    pubkey = pabtc.core.PubKey.sec_decode(bytearray.fromhex(''.join([
-        '04',
-        '79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798',
-        '483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8'
-    ])))
-    assert pubkey.x == 0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798
-    assert pubkey.y == 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8
-    pubkey = pabtc.core.PubKey.sec_decode(bytearray.fromhex(''.join([
-        '02',
-        '79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798',
-    ])))
-    assert pubkey.x == 0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798
-    assert pubkey.y == 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8
 
 
 def test_transaction():

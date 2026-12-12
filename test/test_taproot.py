@@ -5,7 +5,7 @@ import pabtc
 
 def test_prikey_tweak():
     for _ in range(4):
-        prikey = pabtc.core.PriKey.random()
+        prikey = pabtc.secp256k1_key.PriKey.random()
         prikey = pabtc.secp256k1.Fr(prikey.n)
         pubkey = pabtc.secp256k1.G * prikey
         merkle = bytearray(random.randbytes(32))

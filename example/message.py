@@ -10,7 +10,7 @@ parser.add_argument('--prikey', type=str, help='private key')
 parser.add_argument('--sig', type=str, default='', help='the signature of the message encoded in base 64')
 args = parser.parse_args()
 
-prikey = pabtc.core.PriKey(int(args.prikey, 0))
+prikey = pabtc.secp256k1_key.PriKey(int(args.prikey, 0))
 pubkey = prikey.pubkey()
 
 if args.sig == '':

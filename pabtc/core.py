@@ -1,23 +1,19 @@
 import base64
-import hashlib
 import io
-import itertools
 import json
 import math
-import secrets
 
 import pabtc.base58
 import pabtc.bech32
 import pabtc.compact_size
 import pabtc.config
 import pabtc.denomination
-import pabtc.der
-import pabtc.ecdsa
+import pabtc.hash
 import pabtc.opcode
-import pabtc.ripemd160
 import pabtc.rpc
-import pabtc.schnorr
 import pabtc.secp256k1
+import pabtc.secp256k1_ecdsa
+import pabtc.secp256k1_key
 
 sighash_default = 0x00
 sighash_all = 0x01
@@ -26,190 +22,12 @@ sighash_single = 0x03
 sighash_anyone_can_pay = 0x80
 
 
-def hash160(data: bytearray) -> bytearray:
-    return bytearray(pabtc.ripemd160.ripemd160(bytearray(hashlib.sha256(data).digest())).digest())
-
-
-def hash256(data: bytearray) -> bytearray:
-    return bytearray(hashlib.sha256(hashlib.sha256(data).digest()).digest())
-
-
-def hashtag(name: str, data: bytearray) -> bytearray:
-    return pabtc.schnorr.hash(name, data)
-
-
-def hashwsh(data: bytearray) -> bytearray:
-    return bytearray(hashlib.sha256(data).digest())
-
-
-class PriKey:
-    # Bitcoin private key is an integer between 0 and n, where n is slightly smaller than 2**256.
-
-    def __init__(self, n: int) -> None:
-        self.n = n
-
-    def __eq__(self, other) -> bool:
-        return self.n == other.n
-
-    def __repr__(self) -> str:
-        return json.dumps(self.json())
-
-    def fr(self) -> pabtc.secp256k1.Fr:
-        # Convert the private key to secp256k1 field representation.
-        return pabtc.secp256k1.Fr(self.n)
-
-    @classmethod
-    def fr_decode(cls, data: pabtc.secp256k1.Fr) -> PriKey:
-        # Convert the secp256k1 field representation to private key.
-        return PriKey(data.n)
-
-    def hex(self) -> str:
-        # Convert the private key to hex representation.
-        return self.n.to_bytes(32).hex()
-
-    @classmethod
-    def hex_decode(cls, data: str) -> PriKey:
-        # Convert the hex representation to private key.
-        return PriKey(int.from_bytes(bytearray.fromhex(data)))
-
-    def json(self) -> dict:
-        # Convert the private key to json representation.
-        return {
-            'n': f'{self.n:064x}',
-        }
-
-    def pubkey(self) -> PubKey:
-        # Get the ecdsa public key corresponding to the private key.
-        pubkey = pabtc.secp256k1.G * pabtc.secp256k1.Fr(self.n)
-        return PubKey(pubkey.x.n, pubkey.y.n)
-
-    @classmethod
-    def random(cls) -> PriKey:
-        return PriKey(max(1, secrets.randbelow(pabtc.secp256k1.N)))
-
-    def sign_ecdsa(self, data: bytearray) -> tuple[pabtc.secp256k1.Fr, pabtc.secp256k1.Fr, int]:
-        # Sign a 32-byte data segment, returns the signature.
-        assert len(data) == 32
-        m = pabtc.secp256k1.Fr(int.from_bytes(data))
-        for _ in itertools.repeat(0):
-            r, s, v = pabtc.ecdsa.sign(pabtc.secp256k1.Fr(self.n), m)
-            # We require that the S value inside ECDSA signatures is at most the curve order divided by 2 (essentially
-            # restricting this value to its lower half range).
-            # See: https://github.com/bitcoin/bips/blob/master/bip-0146.mediawiki
-            if s.n * 2 >= pabtc.secp256k1.N:
-                s = -s
-                v ^= 1
-            return r, s, v
-        raise Exception('unreachable')
-
-    def sign_ecdsa_der(self, data: bytearray) -> bytearray:
-        # Sign a 32-byte data segment, returns the signature in der format.
-        r, s, _ = self.sign_ecdsa(data)
-        return pabtc.der.encode(r, s)
-
-    def sign_schnorr(self, data: bytearray) -> bytearray:
-        # Sign a 32-byte data segment, returns the signature.
-        assert len(data) == 32
-        m = pabtc.secp256k1.Fr(int.from_bytes(data))
-        r, s = pabtc.schnorr.sign(pabtc.secp256k1.Fr(self.n), m)
-        return bytearray(r.x.n.to_bytes(32) + s.n.to_bytes(32))
-
-    def wif(self) -> str:
-        # Convert the private key to wallet import format. This is the format supported by most third-party wallets.
-        # See https://en.bitcoin.it/wiki/Wallet_import_format
-        data = bytearray()
-        data.append(pabtc.config.current.prefix.base58.wif)
-        data.extend(self.n.to_bytes(32))
-        # Also add a 0x01 byte at the end if the private key will correspond to a compressed public key.
-        data.append(0x01)
-        checksum = hash256(data)[:4]
-        data.extend(checksum)
-        return pabtc.base58.encode(data)
-
-    @classmethod
-    def wif_decode(cls, data: str) -> PriKey:
-        # Convert the wallet import format to private key. This is the format supported by most third-party wallets.
-        b = pabtc.base58.decode(data)
-        assert b[0] == pabtc.config.current.prefix.base58.wif
-        assert hash256(b[:-4])[:4] == b[-4:]
-        return PriKey(int.from_bytes(b[1:33]))
-
-
-class PubKey:
-    # Bitcoin public key is created via elliptic curve multiplication.
-
-    def __init__(self, x: int, y: int) -> None:
-        # The public key must be on the curve.
-        _ = pabtc.secp256k1.Pt(pabtc.secp256k1.Fq(x), pabtc.secp256k1.Fq(y))
-        self.x = x
-        self.y = y
-
-    def __eq__(self, other) -> bool:
-        return all([
-            self.x == other.x,
-            self.y == other.y,
-        ])
-
-    def __repr__(self) -> str:
-        return json.dumps(self.json())
-
-    def hash(self) -> bytearray:
-        # Get the hash160 of the public key.
-        return hash160(self.sec())
-
-    def json(self) -> dict:
-        # Convert the public key to json representation.
-        return {
-            'x': f'{self.x:064x}',
-            'y': f'{self.y:064x}'
-        }
-
-    def pt(self) -> pabtc.secp256k1.Pt:
-        # Convert the public key to secp256k1 point.
-        return pabtc.secp256k1.Pt(pabtc.secp256k1.Fq(self.x), pabtc.secp256k1.Fq(self.y))
-
-    @classmethod
-    def pt_decode(cls, data: pabtc.secp256k1.Pt) -> PubKey:
-        # Convert the secp256k1 point to public key.
-        return PubKey(data.x.n, data.y.n)
-
-    def sec(self) -> bytearray:
-        # Convert the public key to standards for efficient cryptography representation. Elsewhere, it is referred to
-        # as the compressed format of the public key.
-        r = bytearray()
-        if self.y & 1 == 0:
-            r.append(0x02)
-        else:
-            r.append(0x03)
-        r.extend(self.x.to_bytes(32))
-        return r
-
-    @classmethod
-    def sec_decode(cls, data: bytearray) -> PubKey:
-        # Convert the standards for efficient cryptography representation to public key.
-        p = data[0]
-        assert p in [0x02, 0x03, 0x04]
-        x = int.from_bytes(data[1:33])
-        if p == 0x04:
-            y = int.from_bytes(data[33:65])
-        else:
-            y_x_y = x * x * x + pabtc.secp256k1.A.n * x + pabtc.secp256k1.B.n
-            y = pow(y_x_y, (pabtc.secp256k1.P + 1) // 4, pabtc.secp256k1.P)
-            if y & 1 != p - 2:
-                y = -y % pabtc.secp256k1.P
-        return PubKey(x, y)
-
-    def tr(self, merkle: bytearray) -> bytearray:
-        # Get the taproot output key corresponding to the internal public key and the taproot tree merkle root.
-        return bytearray(pabtc.taproot.pubkey_tweak(self.pt(), merkle).x.n.to_bytes(32))
-
-
 class ScriptPubKey:
     # The Script pubkey is the locking code for an output. It's made up of script, which is a mini programming language
     # that allows you to place different types of locks on your outputs.
 
     @classmethod
-    def p2pk(cls, pubkey: PubKey) -> bytearray:
+    def p2pk(cls, pubkey: pabtc.secp256k1_key.PubKey) -> bytearray:
         data = bytearray()
         data.extend(pabtc.opcode.op_pushdata(pubkey.sec()))
         data.append(pabtc.opcode.op_checksig)
@@ -227,7 +45,7 @@ class ScriptPubKey:
         return data
 
     @classmethod
-    def p2ms(cls, m: int, pubkey: list[PubKey]) -> bytearray:
+    def p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
         data = bytearray()
         data.append(pabtc.opcode.op_n(m))
         for e in pubkey:
@@ -246,23 +64,23 @@ class ScriptPubKey:
         return data
 
     @classmethod
-    def p2sh_p2ms(cls, m: int, pubkey: list[PubKey]) -> bytearray:
+    def p2sh_p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
         redeem = cls.p2ms(m, pubkey)
-        redeem_hash = hash160(redeem)
+        redeem_hash = pabtc.hash.hash160(redeem)
         return cls.p2sh(redeem_hash)
 
     @classmethod
     def p2sh_p2wpkh(cls, pubkey_hash: bytearray) -> bytearray:
         assert len(pubkey_hash) == 20
         redeem = cls.p2wpkh(pubkey_hash)
-        redeem_hash = hash160(redeem)
+        redeem_hash = pabtc.hash.hash160(redeem)
         return cls.p2sh(redeem_hash)
 
     @classmethod
     def p2sh_p2wsh(cls, redeem_hash: bytearray) -> bytearray:
         assert len(redeem_hash) == 32
         redeem = cls.p2wsh(redeem_hash)
-        redeem_hash = hash160(redeem)
+        redeem_hash = pabtc.hash.hash160(redeem)
         return cls.p2sh(redeem_hash)
 
     @classmethod
@@ -284,9 +102,9 @@ class ScriptPubKey:
         return data
 
     @classmethod
-    def p2wsh_p2ms(cls, m: int, pubkey: list[PubKey]) -> bytearray:
+    def p2wsh_p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
         redeem = cls.p2ms(m, pubkey)
-        redeem_hash = hashwsh(redeem)
+        redeem_hash = pabtc.hash.sha256(redeem)
         return cls.p2wsh(redeem_hash)
 
     @classmethod
@@ -322,10 +140,10 @@ class ScriptPubKey:
                 return cls.p2mr(data)
         data = pabtc.base58.decode(address)
         if data[0] == pabtc.config.current.prefix.base58.p2pkh:
-            assert hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
+            assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
             return ScriptPubKey.p2pkh(data[0x01:0x15])
         if data[0] == pabtc.config.current.prefix.base58.p2sh:
-            assert hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
+            assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
             return ScriptPubKey.p2sh(data[0x01:0x15])
         raise Exception('unreachable')
 
@@ -342,7 +160,7 @@ class ScriptSig:
         return data
 
     @classmethod
-    def p2pkh(cls, sig: bytearray, pubkey: PubKey) -> bytearray:
+    def p2pkh(cls, sig: bytearray, pubkey: pabtc.secp256k1_key.PubKey) -> bytearray:
         data = bytearray()
         data.extend(pabtc.opcode.op_pushdata(sig))
         data.extend(pabtc.opcode.op_pushdata(pubkey.sec()))
@@ -366,7 +184,7 @@ class ScriptSig:
         return data
 
     @classmethod
-    def p2sh_p2ms(cls, sig: list[bytearray], m: int, pubkey: list[PubKey]) -> bytearray:
+    def p2sh_p2ms(cls, sig: list[bytearray], m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
         script = cls.p2ms(sig)
         redeem = ScriptPubKey.p2ms(m, pubkey)
         return cls.p2sh(script, redeem)
@@ -393,34 +211,34 @@ class Address:
     def p2pkh(cls, pubkey_hash: bytearray) -> str:
         assert len(pubkey_hash) == 20
         data = bytearray([pabtc.config.current.prefix.base58.p2pkh]) + pubkey_hash
-        chk4 = hash256(data)[:4]
+        chk4 = pabtc.hash.hash256(data)[:4]
         return pabtc.base58.encode(data + chk4)
 
     @classmethod
     def p2sh(cls, redeem_hash: bytearray) -> str:
         assert len(redeem_hash) == 20
         data = bytearray([pabtc.config.current.prefix.base58.p2sh]) + redeem_hash
-        chk4 = hash256(data)[:4]
+        chk4 = pabtc.hash.hash256(data)[:4]
         return pabtc.base58.encode(data + chk4)
 
     @classmethod
-    def p2sh_p2ms(cls, m: int, pubkey: list[PubKey]) -> str:
+    def p2sh_p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> str:
         redeem = ScriptPubKey.p2ms(m, pubkey)
-        redeem_hash = hash160(redeem)
+        redeem_hash = pabtc.hash.hash160(redeem)
         return cls.p2sh(redeem_hash)
 
     @classmethod
     def p2sh_p2wpkh(cls, pubkey_hash: bytearray) -> str:
         assert len(pubkey_hash) == 20
         redeem = ScriptPubKey.p2wpkh(pubkey_hash)
-        redeem_hash = hash160(redeem)
+        redeem_hash = pabtc.hash.hash160(redeem)
         return cls.p2sh(redeem_hash)
 
     @classmethod
     def p2sh_p2wsh(cls, redeem_hash: bytearray) -> str:
         assert len(redeem_hash) == 32
         redeem = ScriptPubKey.p2wsh(redeem_hash)
-        redeem_hash = hash160(redeem)
+        redeem_hash = pabtc.hash.hash160(redeem)
         return cls.p2sh(redeem_hash)
 
     @classmethod
@@ -434,9 +252,9 @@ class Address:
         return pabtc.bech32.encode_segwit_addr(pabtc.config.current.prefix.bech32, 0, redeem_hash)
 
     @classmethod
-    def p2wsh_p2ms(cls, m: int, pubkey: list[PubKey]) -> str:
+    def p2wsh_p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> str:
         redeem = ScriptPubKey.p2ms(m, pubkey)
-        redeem_hash = hashwsh(redeem)
+        redeem_hash = pabtc.hash.sha256(redeem)
         return cls.p2wsh(redeem_hash)
 
     @classmethod
@@ -528,7 +346,7 @@ class TapBranch:
     def __init__(self, l: TapBranch | TapLeaf, r: TapBranch | TapLeaf) -> None:
         self.l = l
         self.r = r
-        self.hash = hashtag('TapBranch', bytearray().join(sorted([l.hash, r.hash])))
+        self.hash = pabtc.hash.tagged('TapBranch', bytearray().join(sorted([l.hash, r.hash])))
 
 
 class TapLeaf:
@@ -539,21 +357,21 @@ class TapLeaf:
         data.append(0xc0)
         data.extend(pabtc.compact_size.encode(len(script)))
         data.extend(script)
-        self.hash = hashtag('TapLeaf', data)
+        self.hash = pabtc.hash.tagged('TapLeaf', data)
 
 
 class TapScript:
     # The custom locking scripts inside p2tr use a slightly modified version of script.
 
     @classmethod
-    def p2pk(cls, pubkey: PubKey) -> bytearray:
+    def p2pk(cls, pubkey: pabtc.secp256k1_key.PubKey) -> bytearray:
         data = bytearray()
         data.extend(pabtc.opcode.op_pushdata(bytearray(pubkey.x.to_bytes(32))))
         data.append(pabtc.opcode.op_checksig)
         return data
 
     @classmethod
-    def p2ms(cls, m: int, pubkey: list[PubKey]) -> bytearray:
+    def p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
         data = bytearray()
         data.extend(pabtc.opcode.op_pushdata(bytearray(pubkey[0].x.to_bytes(32))))
         data.append(pabtc.opcode.op_checksig)
@@ -743,7 +561,7 @@ class Transaction:
         # any additional inputs or outputs to it later on.
         # The sighash when appended to the transaction data is 4 bytes and in little-endian byte order.
         data.extend(bytearray([hash_type, 0x00, 0x00, 0x00]))
-        return hash256(data)
+        return pabtc.hash.hash256(data)
 
     def digest_segwit_v0(self, i: int, hash_type: int, script_code: bytearray) -> bytearray:
         # A new transaction digest algorithm for signature verification in version 0 witness program, in order to
@@ -760,7 +578,7 @@ class Transaction:
             for e in self.vin:
                 snap.extend(e.out_point.txid)
                 snap.extend(e.out_point.vout.to_bytes(4, 'little'))
-            hash = hash256(snap)
+            hash = pabtc.hash.hash256(snap)
         data.extend(hash)
         # Append hash sequence.
         hash = bytearray(32)
@@ -768,7 +586,7 @@ class Transaction:
             snap = bytearray()
             for e in self.vin:
                 snap.extend(e.sequence.to_bytes(4, 'little'))
-            hash = hash256(snap)
+            hash = pabtc.hash.hash256(snap)
         data.extend(hash)
         # Append outpoint.
         data.extend(self.vin[i].out_point.txid)
@@ -788,19 +606,19 @@ class Transaction:
                 snap.extend(e.value.to_bytes(8, 'little'))
                 snap.extend(pabtc.compact_size.encode(len(e.script_pubkey)))
                 snap.extend(e.script_pubkey)
-            hash = hash256(snap)
+            hash = pabtc.hash.hash256(snap)
         if ht.o == sighash_single and i < len(self.vout):
             snap = bytearray()
             snap.extend(self.vout[i].value.to_bytes(8, 'little'))
             snap.extend(pabtc.compact_size.encode(len(self.vout[i].script_pubkey)))
             snap.extend(self.vout[i].script_pubkey)
-            hash = hash256(snap)
+            hash = pabtc.hash.hash256(snap)
         data.extend(hash)
         # Append locktime of the transaction.
         data.extend(self.locktime.to_bytes(4, 'little'))
         # Append sighash type of the signature.
         data.extend(bytearray([hash_type, 0x00, 0x00, 0x00]))
-        return hash256(data)
+        return pabtc.hash.hash256(data)
 
     def digest_segwit_v1(self, i: int, hash_type: int, script_code: bytearray) -> bytearray:
         # See: https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#common-signature-message
@@ -820,32 +638,32 @@ class Transaction:
             for e in self.vin:
                 snap.extend(e.out_point.txid)
                 snap.extend(e.out_point.vout.to_bytes(4, 'little'))
-            data.extend(bytearray(hashlib.sha256(snap).digest()))
+            data.extend(pabtc.hash.sha256(snap))
             # Append the SHA256 of the serialization of all input amounts.
             snap = bytearray()
             for e in self.vin:
                 utxo = e.out_point.load()
                 snap.extend(utxo.value.to_bytes(8, 'little'))
-            data.extend(bytearray(hashlib.sha256(snap).digest()))
+            data.extend(pabtc.hash.sha256(snap))
             # Append the SHA256 of all spent outputs' scriptPubKeys, serialized as script inside CTxOut.
             snap = bytearray()
             for e in self.vin:
                 utxo = e.out_point.load()
                 snap.extend(pabtc.compact_size.encode(len(utxo.script_pubkey)))
                 snap.extend(utxo.script_pubkey)
-            data.extend(bytearray(hashlib.sha256(snap).digest()))
+            data.extend(pabtc.hash.sha256(snap))
             # Append the SHA256 of the serialization of all input nSequence.
             snap = bytearray()
             for e in self.vin:
                 snap.extend(e.sequence.to_bytes(4, 'little'))
-            data.extend(bytearray(hashlib.sha256(snap).digest()))
+            data.extend(pabtc.hash.sha256(snap))
         if ht.o == sighash_all:
             snap = bytearray()
             for e in self.vout:
                 snap.extend(e.value.to_bytes(8, 'little'))
                 snap.extend(pabtc.compact_size.encode(len(e.script_pubkey)))
                 snap.extend(e.script_pubkey)
-            data.extend(bytearray(hashlib.sha256(snap).digest()))
+            data.extend(pabtc.hash.sha256(snap))
         spend_type = 0x00
         if script_code:
             spend_type |= 0x2
@@ -867,14 +685,14 @@ class Transaction:
             snap.extend(self.vout[i].value.to_bytes(8, 'little'))
             snap.extend(pabtc.compact_size.encode(len(self.vout[i].script_pubkey)))
             snap.extend(self.vout[i].script_pubkey)
-            data.extend(bytearray(hashlib.sha256(snap).digest()))
+            data.extend(pabtc.hash.sha256(snap))
         # See: https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki
         if script_code:
             snap = bytearray()
             snap.append(0xc0)
             snap.extend(pabtc.compact_size.encode(len(script_code)))
             snap.extend(script_code)
-            data.extend(hashtag('TapLeaf', snap))
+            data.extend(pabtc.hash.tagged('TapLeaf', snap))
             data.append(0x00)
             data.extend(0xffffffff.to_bytes(4, 'little'))
         size = 1 + 174
@@ -885,7 +703,7 @@ class Transaction:
         if script_code:
             size += 37
         assert len(data) == size
-        return hashtag('TapSighash', data)
+        return pabtc.hash.tagged('TapSighash', data)
 
     def json(self) -> dict:
         return {
@@ -998,7 +816,7 @@ class Transaction:
             return Transaction.serialize_decode_legacy(data)
 
     def txid(self) -> bytearray:
-        return hash256(self.serialize_legacy())
+        return pabtc.hash.hash256(self.serialize_legacy())
 
     def vbytes(self) -> int:
         return math.ceil(self.weight() / 4.0)
@@ -1020,9 +838,9 @@ class Message:
         b.extend(bytearray('Bitcoin Signed Message:\n'.encode()))
         b.extend(pabtc.core.pabtc.compact_size.encode(len(self.data)))
         b.extend(bytearray(self.data.encode()))
-        return hash256(b)
+        return pabtc.hash.hash256(b)
 
-    def sign(self, prikey: PriKey) -> str:
+    def sign(self, prikey: pabtc.secp256k1_key.PriKey) -> str:
         r, s, v = prikey.sign_ecdsa(self.hash())
         # Header Byte has the following ranges:
         #   27-30: P2PKH uncompressed
@@ -1033,11 +851,11 @@ class Message:
         sig = bytearray([31 + v]) + bytearray(r.n.to_bytes(32)) + bytearray(s.n.to_bytes(32))
         return base64.b64encode(sig).decode()
 
-    def pubkey(self, sig: str) -> PubKey:
+    def pubkey(self, sig: str) -> pabtc.secp256k1_key.PubKey:
         m = pabtc.secp256k1.Fr(int.from_bytes(self.hash()))
         b = base64.b64decode(sig)
         assert b[0] >= 27
         v = (b[0] - 27) & 3
         r = pabtc.secp256k1.Fr(int.from_bytes(b[0x01:0x21]))
         s = pabtc.secp256k1.Fr(int.from_bytes(b[0x21:0x41]))
-        return PubKey.pt_decode(pabtc.ecdsa.pubkey(m, r, s, v))
+        return pabtc.secp256k1_key.PubKey.ec_decode(pabtc.secp256k1_ecdsa.pubkey(m, r, s, v))

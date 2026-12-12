@@ -1,5 +1,3 @@
-import secrets
-
 import pabtc.secp256k1
 
 
@@ -7,7 +5,7 @@ def sign(prikey: pabtc.secp256k1.Fr, m: pabtc.secp256k1.Fr) -> tuple[pabtc.secp2
     # https://www.secg.org/sec1-v2.pdf
     # 4.1.3 Signing Operation
     for _ in range(64):
-        k = pabtc.secp256k1.Fr(max(1, secrets.randbelow(pabtc.secp256k1.N)))
+        k = pabtc.secp256k1.Fr.random()
         R = pabtc.secp256k1.G * k
         r = pabtc.secp256k1.Fr(R.x.n)
         if r.n == 0:

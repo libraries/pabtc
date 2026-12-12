@@ -1,4 +1,5 @@
 import json
+import secrets
 import typing
 
 
@@ -58,6 +59,10 @@ class Fp:
     @classmethod
     def one(cls) -> typing.Self:
         return cls(1)
+
+    @classmethod
+    def random(cls) -> typing.Self:
+        return cls(max(1, secrets.randbelow(cls.p)))
 
 
 # Prime of finite field.
