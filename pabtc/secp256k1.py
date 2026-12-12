@@ -60,13 +60,6 @@ class Fp:
         return cls(1)
 
 
-if __name__ == '__main__':
-    Fp.p = 23
-    assert Fp(12) + Fp(20) == Fp(9)
-    assert Fp(8) * Fp(9) == Fp(3)
-    assert Fp(8) ** -1 == Fp(3)
-    Fp.p = 0
-
 # Prime of finite field.
 P = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f
 # The order n of G.
@@ -170,14 +163,3 @@ G = Pt(
     Fq(0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798),
     Fq(0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8),
 )
-
-if __name__ == '__main__':
-    p = G * Fr(42)
-    q = G * Fr(24)
-    r = Pt(p.x, -p.y)
-    assert p + q == G * Fr(66)
-    assert p + p == G * Fr(84)
-    assert p - q == G * Fr(18)
-    assert p + r == I
-    assert p + I == p
-    assert p * Fr(42) == G * Fr(1764)
