@@ -322,10 +322,10 @@ class ScriptPubKey:
                 return cls.p2mr(data)
         data = pabtc.base58.decode(address)
         if data[0] == pabtc.config.current.prefix.base58.p2pkh:
-            assert pabtc.core.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
+            assert hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
             return ScriptPubKey.p2pkh(data[0x01:0x15])
         if data[0] == pabtc.config.current.prefix.base58.p2sh:
-            assert pabtc.core.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
+            assert hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
             return ScriptPubKey.p2sh(data[0x01:0x15])
         raise Exception('unreachable')
 
@@ -1020,7 +1020,7 @@ class Message:
         b.extend(bytearray('Bitcoin Signed Message:\n'.encode()))
         b.extend(pabtc.core.pabtc.compact_size.encode(len(self.data)))
         b.extend(bytearray(self.data.encode()))
-        return pabtc.core.hash256(b)
+        return hash256(b)
 
     def sign(self, prikey: PriKey) -> str:
         r, s, v = prikey.sign_ecdsa(self.hash())
