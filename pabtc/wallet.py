@@ -284,8 +284,8 @@ class Signerp2tr(Signer):
         self.prikey = prikey
         self.pubkey = prikey.pubkey()
         self.merkle = merkle
-        self.prikey_tweak = pabtc.secp256k1_key.PriKey.ec_decode(pabtc.taproot.prikey_tweak(self.prikey.ec(), self.merkle))
-        self.pubkey_tweak = pabtc.secp256k1_key.PubKey.ec_decode(pabtc.taproot.pubkey_tweak(self.pubkey.ec(), merkle))
+        self.prikey_tweak = pabtc.secp256k1_key.PriKey.ec_decode(pabtc.secp256k1_taproot.prikey_tweak(self.prikey.ec(), self.merkle))
+        self.pubkey_tweak = pabtc.secp256k1_key.PubKey.ec_decode(pabtc.secp256k1_taproot.pubkey_tweak(self.pubkey.ec(), merkle))
         self.script = pabtc.core.ScriptPubKey.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
         self.addr = pabtc.core.Address.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
 

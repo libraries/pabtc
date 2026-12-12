@@ -114,7 +114,7 @@ def test_address_p2tr():
     pabtc.config.current = pabtc.config.mainnet
     prikey = pabtc.secp256k1_key.PriKey(1)
     pubkey = prikey.pubkey()
-    pubkey_p2tr = bytearray(pabtc.taproot.pubkey_tweak(pubkey.ec(), bytearray()).x.n.to_bytes(32))
+    pubkey_p2tr = bytearray(pabtc.secp256k1_taproot.pubkey_tweak(pubkey.ec(), bytearray()).x.n.to_bytes(32))
     addr = pabtc.core.Address.p2tr(pubkey_p2tr)
     assert addr == 'bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9'
     pabtc.config.current = pabtc.config.testnet

@@ -15,6 +15,6 @@ from . import rpc
 from . import secp256k1_ecdsa
 from . import secp256k1_key
 from . import secp256k1_schnorr
+from . import secp256k1_taproot
 from . import secp256k1
-from . import taproot
 from . import wallet

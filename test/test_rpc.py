@@ -48,7 +48,7 @@ def test_validate_address():
     assert rets['isvalid'] is True
     assert rets['address'] == addr
     assert rets['scriptPubKey'] == pabtc.core.ScriptPubKey.address(addr).hex()
-    pubkey_p2tr = bytearray(pabtc.taproot.pubkey_tweak(pubkey.ec(), bytearray()).x.n.to_bytes(32))
+    pubkey_p2tr = bytearray(pabtc.secp256k1_taproot.pubkey_tweak(pubkey.ec(), bytearray()).x.n.to_bytes(32))
     addr = pabtc.core.Address.p2tr(pubkey_p2tr)
     rets = pabtc.rpc.validate_address(addr)
     assert rets['isvalid'] is True

@@ -8,7 +8,7 @@ import pabtc.hash
 import pabtc.secp256k1
 import pabtc.secp256k1_ecdsa
 import pabtc.secp256k1_schnorr
-import pabtc.taproot
+import pabtc.secp256k1_taproot
 
 
 class PriKey:
@@ -170,4 +170,4 @@ class PubKey:
 
     def tr(self, merkle: bytearray) -> bytearray:
         # Get the taproot output key corresponding to the internal public key and the taproot tree merkle root.
-        return bytearray(pabtc.taproot.pubkey_tweak(self.ec(), merkle).x.n.to_bytes(32))
+        return bytearray(pabtc.secp256k1_taproot.pubkey_tweak(self.ec(), merkle).x.n.to_bytes(32))

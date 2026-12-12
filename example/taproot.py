@@ -11,8 +11,8 @@ mast = pabtc.core.TapBranch(
     pabtc.core.TapLeaf(pabtc.core.TapScript.p2pk(pabtc.secp256k1_key.PriKey(2).pubkey())),
     pabtc.core.TapLeaf(pabtc.core.TapScript.p2ms(2, [pabtc.secp256k1_key.PriKey(3).pubkey(), pabtc.secp256k1_key.PriKey(4).pubkey()])),
 )
-prikey_tweak = pabtc.taproot.prikey_tweak(prikey.ec(), mast.hash)
-pubkey_tweak = pabtc.taproot.pubkey_tweak(pubkey.ec(), mast.hash)
+prikey_tweak = pabtc.secp256k1_taproot.prikey_tweak(prikey.ec(), mast.hash)
+pubkey_tweak = pabtc.secp256k1_taproot.pubkey_tweak(pubkey.ec(), mast.hash)
 root = bytearray(pubkey_tweak.x.n.to_bytes(32))
 
 
