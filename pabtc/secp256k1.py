@@ -157,6 +157,10 @@ class Pt:
             'y': self.y.json(),
         }
 
+    @classmethod
+    def random(cls) -> Pt:
+        return G * Fr.random()
+
 
 # Identity element
 I = Pt(
