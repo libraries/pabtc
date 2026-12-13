@@ -25,10 +25,13 @@ def sign(prikey: pabtc.secp256k1.Fr, m: pabtc.secp256k1.Fr) -> tuple[pabtc.secp2
 def verify(pubkey: pabtc.secp256k1.Pt, m: pabtc.secp256k1.Fr, r: pabtc.secp256k1.Fr, s: pabtc.secp256k1.Fr) -> bool:
     # https://www.secg.org/sec1-v2.pdf
     # 4.1.4 Verifying Operation
+    if r.n == 0 or s.n == 0:
+        return False
     a = m / s
     b = r / s
     R = pabtc.secp256k1.G * a + pubkey * b
-    assert R != pabtc.secp256k1.I
+    if R == pabtc.secp256k1.I:
+        return False
     return r == pabtc.secp256k1.Fr(R.x.n)
 
 
@@ -36,10 +39,9 @@ def pubkey(m: pabtc.secp256k1.Fr, r: pabtc.secp256k1.Fr, s: pabtc.secp256k1.Fr, 
     # https://www.secg.org/sec1-v2.pdf
     # 4.1.6 Public Key Recovery Operation
     assert v in [0, 1, 2, 3]
-    if v & 2 == 0:
-        x = pabtc.secp256k1.Fq(r.n)
-    else:
-        x = pabtc.secp256k1.Fq(r.n + pabtc.secp256k1.N)
+    x_int = r.n + (pabtc.secp256k1.N if v & 2 else 0)
+    assert x_int < pabtc.secp256k1.P
+    x = pabtc.secp256k1.Fq(x_int)
     z = x * x * x + pabtc.secp256k1.A * x + pabtc.secp256k1.B
     y = z ** ((pabtc.secp256k1.P + 1) // 4)
     if v & 1 != y.n & 1:
