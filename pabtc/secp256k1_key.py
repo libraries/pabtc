@@ -8,14 +8,16 @@ import pabtc.hash
 import pabtc.secp256k1
 import pabtc.secp256k1_ecdsa
 import pabtc.secp256k1_schnorr
-import pabtc.taproot
+import pabtc.secp256k1_taproot
 
 
 class PriKey:
     # Bitcoin private key is an integer between 0 and n, where n is slightly smaller than 2**256.
 
     def __init__(self, n: int) -> None:
-        self.n = n % pabtc.secp256k1.N
+        assert n > 0
+        assert n < pabtc.secp256k1.N
+        self.n = n
 
     def __eq__(self, other) -> bool:
         return self.n == other.n
@@ -83,6 +85,11 @@ class PriKey:
         r, s = pabtc.secp256k1_schnorr.sign(pabtc.secp256k1.Fr(self.n), m)
         return bytearray(r.x.n.to_bytes(32) + s.n.to_bytes(32))
 
+    def tr(self, merkle: bytearray) -> PriKey:
+        # Get the taproot tweaked private key corresponding to the internal private key and the taproot tree merkle
+        # root.
+        return pabtc.secp256k1_taproot.tweak_prikey(self, merkle)
+
     def wif(self) -> str:
         # Convert the private key to wallet import format. This is the format supported by most third-party wallets.
         # See https://en.bitcoin.it/wiki/Wallet_import_format
@@ -99,7 +106,10 @@ class PriKey:
     def wif_decode(cls, data: str) -> PriKey:
         # Convert the wallet import format to private key. This is the format supported by most third-party wallets.
         b = pabtc.base58.decode(data)
+        assert len(b) in [37, 38]
         assert b[0] == pabtc.config.current.prefix.base58.wif
+        if len(b) == 38:
+            assert b[33] == 0x01
         assert pabtc.hash.hash256(b[:-4])[:4] == b[-4:]
         return PriKey(int.from_bytes(b[1:33]))
 
@@ -108,6 +118,11 @@ class PubKey:
     # Bitcoin public key is created via elliptic curve multiplication.
 
     def __init__(self, x: int, y: int) -> None:
+        assert x >= 0
+        assert x < pabtc.secp256k1.P
+        assert y >= 0
+        assert y < pabtc.secp256k1.P
+        assert x != 0 or y != 0
         # The public key must be on the curve.
         _ = pabtc.secp256k1.Pt(pabtc.secp256k1.Fq(x), pabtc.secp256k1.Fq(y))
         self.x = x
@@ -156,18 +171,21 @@ class PubKey:
     @classmethod
     def sec_decode(cls, data: bytearray) -> PubKey:
         # Convert the standards for efficient cryptography representation to public key.
+        assert len(data) in [33, 65]
         p = data[0]
         assert p in [0x02, 0x03, 0x04]
         x = int.from_bytes(data[1:33])
         if p == 0x04:
+            assert len(data) == 65
             y = int.from_bytes(data[33:65])
         else:
+            assert len(data) == 33
             y_x_y = x * x * x + pabtc.secp256k1.A.n * x + pabtc.secp256k1.B.n
             y = pow(y_x_y, (pabtc.secp256k1.P + 1) // 4, pabtc.secp256k1.P)
             if y & 1 != p - 2:
                 y = -y % pabtc.secp256k1.P
         return PubKey(x, y)
 
-    def tr(self, merkle: bytearray) -> bytearray:
+    def tr(self, merkle: bytearray) -> PubKey:
         # Get the taproot output key corresponding to the internal public key and the taproot tree merkle root.
-        return bytearray(pabtc.taproot.pubkey_tweak(self.ec(), merkle).x.n.to_bytes(32))
+        return pabtc.secp256k1_taproot.tweak_pubkey(self, merkle)

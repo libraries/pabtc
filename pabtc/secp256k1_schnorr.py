@@ -45,6 +45,8 @@ def sign(prikey: pabtc.secp256k1.Fr, m: pabtc.secp256k1.Fr) -> tuple[pabtc.secp2
 
 def verify(pubkey: pabtc.secp256k1.Pt, m: pabtc.secp256k1.Fr, r: pabtc.secp256k1.Pt, s: pabtc.secp256k1.Fr) -> bool:
     # Verify signature (r, s) on message m with public key pubkey.
+    if r == pabtc.secp256k1.I or r.y.n & 1:
+        return False
     pubkey = pubkey_implicit(pubkey)
     e_data = bytearray(r.x.n.to_bytes(32) + pubkey.x.n.to_bytes(32) + m.n.to_bytes(32))
     e_hash = hash('BIP0340/challenge', e_data)
