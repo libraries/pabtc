@@ -28,8 +28,16 @@ class Analyzer:
         assert sender_value - output_value >= self.tx.vbytes() * pabtc.config.current.wallet.fee_rate_min
         assert sender_value - output_value <= self.tx.vbytes() * pabtc.config.current.wallet.fee_rate_max
 
+    def analyze_output_script_pubkey(self) -> None:
+        # Make sure the output script is a valid and recognized script type. This helps prevent sending funds to
+        # addresses that are not standard or potentially unsafe.
+        for output in self.tx.vout:
+            script = output.script_pubkey
+            assert pabtc.core.Address.script_pubkey(script)
+
     def analyze(self) -> None:
         self.analyze_mining_fee()
+        self.analyze_output_script_pubkey()
 
 
 class Utxo:
