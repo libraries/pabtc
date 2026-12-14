@@ -119,6 +119,7 @@ def decode(hrp: str, ver: int, val: str) -> bytearray:
     for c in val:
         assert ord(c) >= ord('!')
         assert ord(c) <= ord('~')
+    assert val in [val.lower(), val.upper()]
     val = val.lower()
     pos = val.rfind('1')
     assert pos > 0
