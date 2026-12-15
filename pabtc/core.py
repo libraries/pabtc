@@ -380,6 +380,9 @@ class TapScript:
 
     @classmethod
     def p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
+        assert 1 <= len(pubkey) <= 16
+        assert 1 <= m <= 16
+        assert m <= len(pubkey)
         data = bytearray()
         data.extend(pabtc.opcode.op_pushdata(bytearray(pubkey[0].x.to_bytes(32))))
         data.append(pabtc.opcode.op_checksig)
@@ -842,9 +845,9 @@ class Message:
     def hash(self) -> bytearray:
         b = bytearray()
         # Text used to signify that a signed message follows and to prevent inadvertently signing a transaction.
-        b.extend(pabtc.core.pabtc.compact_size.encode(24))
+        b.extend(pabtc.compact_size.encode(24))
         b.extend(bytearray('Bitcoin Signed Message:\n'.encode()))
-        b.extend(pabtc.core.pabtc.compact_size.encode(len(self.data)))
+        b.extend(pabtc.compact_size.encode(len(self.data)))
         b.extend(bytearray(self.data.encode()))
         return pabtc.hash.hash256(b)
 
