@@ -70,6 +70,9 @@ class ScriptPubKey:
 
     @classmethod
     def p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
+        assert 1 <= m <= 16
+        assert 1 <= len(pubkey) <= 16
+        assert m <= len(pubkey)
         data = bytearray()
         data.append(pabtc.opcode.op_n(m))
         for e in pubkey:
@@ -186,6 +189,7 @@ class ScriptSig:
 
     @classmethod
     def p2sh_p2ms(cls, sig: list[bytearray], m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
+        assert len(sig) == m
         script = cls.p2ms(sig)
         redeem = ScriptPubKey.p2ms(m, pubkey)
         return cls.p2sh(script, redeem)
