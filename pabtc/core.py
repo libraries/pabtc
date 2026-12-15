@@ -172,6 +172,7 @@ class ScriptSig:
 
     @classmethod
     def p2ms(cls, sig: list[bytearray]) -> bytearray:
+        assert len(sig) <= 16
         data = bytearray()
         # Due to a bug in the original bitcoin implementation, an extra op_0 is required.
         data.append(pabtc.opcode.op_0)
