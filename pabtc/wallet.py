@@ -33,7 +33,7 @@ class Analyzer:
         # addresses that are not standard or potentially unsafe.
         for output in self.tx.vout:
             script = output.script_pubkey
-            assert pabtc.core.Address.script_pubkey(script)
+            assert pabtc.core.Address.from_script_pubkey(script)
 
     def analyze(self) -> None:
         self.analyze_mining_fee()
@@ -100,7 +100,7 @@ class SearcherMempoolSpace:
         for e in requests.get(self.request(addr)).json():
             out_point = pabtc.core.OutPoint(bytearray.fromhex(e['txid'])[::-1], e['vout'])
             # Mempool's api does not provide script_pubkey, so we have to infer it from the address.
-            script_pubkey = pabtc.core.ScriptPubKey.address(addr)
+            script_pubkey = pabtc.core.ScriptPubKey.from_address(addr)
             amount = e['value']
             utxo = Utxo(out_point, pabtc.core.TxOut(amount, script_pubkey))
             r.append(utxo)
