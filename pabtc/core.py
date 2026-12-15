@@ -42,6 +42,7 @@ class ScriptPubKey:
                 data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 2, address)
                 return cls.p2mr(data)
         data = pabtc.base58.decode(address)
+        assert len(data) == 25
         if data[0] == pabtc.config.current.prefix.base58.p2pkh:
             assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
             return ScriptPubKey.p2pkh(data[0x01:0x15])
