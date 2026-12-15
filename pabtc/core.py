@@ -27,31 +27,6 @@ class ScriptPubKey:
     # that allows you to place different types of locks on your outputs.
 
     @classmethod
-    def from_address(cls, address: str) -> bytearray:
-        if address.startswith(pabtc.config.current.prefix.bech32):
-            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'q':
-                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 0, address)
-                if len(data) == 20:
-                    return cls.p2wpkh(data)
-                if len(data) == 32:
-                    return cls.p2wsh(data)
-            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'p':
-                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 1, address)
-                return cls.p2tr(data)
-            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'z':
-                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 2, address)
-                return cls.p2mr(data)
-        data = pabtc.base58.decode(address)
-        assert len(data) == 25
-        if data[0] == pabtc.config.current.prefix.base58.p2pkh:
-            assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
-            return ScriptPubKey.p2pkh(data[0x01:0x15])
-        if data[0] == pabtc.config.current.prefix.base58.p2sh:
-            assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
-            return ScriptPubKey.p2sh(data[0x01:0x15])
-        raise Exception('unreachable')
-
-    @classmethod
     def p2pk(cls, pubkey: pabtc.secp256k1_key.PubKey) -> bytearray:
         data = bytearray()
         data.extend(pabtc.opcode.op_pushdata(pubkey.sec()))
@@ -250,6 +225,31 @@ class Address:
             script_pubkey[0x01] == pabtc.opcode.op_data_32,
         ]):
             return cls.p2mr(script_pubkey[0x02:0x22])
+        raise Exception('unreachable')
+
+    @classmethod
+    def into_script_pubkey(cls, address: str) -> bytearray:
+        if address.startswith(pabtc.config.current.prefix.bech32):
+            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'q':
+                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 0, address)
+                if len(data) == 20:
+                    return ScriptPubKey.p2wpkh(data)
+                if len(data) == 32:
+                    return ScriptPubKey.p2wsh(data)
+            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'p':
+                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 1, address)
+                return ScriptPubKey.p2tr(data)
+            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'z':
+                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 2, address)
+                return ScriptPubKey.p2mr(data)
+        data = pabtc.base58.decode(address)
+        assert len(data) == 25
+        if data[0] == pabtc.config.current.prefix.base58.p2pkh:
+            assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
+            return ScriptPubKey.p2pkh(data[0x01:0x15])
+        if data[0] == pabtc.config.current.prefix.base58.p2sh:
+            assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
+            return ScriptPubKey.p2sh(data[0x01:0x15])
         raise Exception('unreachable')
 
     @classmethod

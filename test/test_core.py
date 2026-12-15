@@ -172,7 +172,7 @@ def test_address_script_pubkey():
         'bc1ppuxgmd6n4j73wdp688p08a8rte97dkn5n70r2ym6kgsw0v3c5ensrytduf',
     ]):
         assert pabtc.core.Address.from_script_pubkey(script_pubkey) == addr
-        assert pabtc.core.ScriptPubKey.from_address(addr) == script_pubkey
+        assert pabtc.core.Address.into_script_pubkey(addr) == script_pubkey
 
 
 def test_message():

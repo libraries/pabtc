@@ -19,7 +19,7 @@ if args.net == 'mainnet':
 if args.net == 'testnet':
     pabtc.config.current = pabtc.config.testnet
 
-accept_script = pabtc.core.ScriptPubKey.from_address(args.to)
+accept_script = pabtc.core.Address.into_script_pubkey(args.to)
 accept_value = int(args.value * pabtc.denomination.bitcoin)
 prikey = pabtc.secp256k1_key.PriKey(int(args.prikey, 0))
 wallet = pabtc.wallet.Wallet(pabtc.wallet.Signerp2pkh(prikey))
