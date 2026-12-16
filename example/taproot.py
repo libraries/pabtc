@@ -22,12 +22,12 @@ class Signerp2trp2pk(pabtc.wallet.Signer):
         self.prefix = 0xc0 + (pubkey.y & 1)
         self.addr = pabtc.address.p2tr(root)
 
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         assert isinstance(mast.l, pabtc.script.TapLeaf)
         for i, e in enumerate(tx.vin):
-            m = tx.digest_segwit_v1(i, pabtc.core.sighash_all, mast.l.script)
+            m = tx.digest_segwit_v1(i, pabtc.transaction.sighash_all, mast.l.script)
             e.witness = [
-                pabtc.secp256k1_key.PriKey(2).sign_schnorr(m) + bytearray([pabtc.core.sighash_all]),
+                pabtc.secp256k1_key.PriKey(2).sign_schnorr(m) + bytearray([pabtc.transaction.sighash_all]),
                 mast.l.script,
                 bytearray([self.prefix]) + pubkey.sec()[1:] + mast.r.hash,
             ]
@@ -39,13 +39,13 @@ class Signerp2trp2ms(pabtc.wallet.Signer):
         self.prefix = 0xc0 + (pubkey.y & 1)
         self.addr = pabtc.address.p2tr(root)
 
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         assert isinstance(mast.r, pabtc.script.TapLeaf)
         for i, e in enumerate(tx.vin):
-            m = tx.digest_segwit_v1(i, pabtc.core.sighash_all, mast.r.script)
+            m = tx.digest_segwit_v1(i, pabtc.transaction.sighash_all, mast.r.script)
             e.witness = [
-                pabtc.secp256k1_key.PriKey(4).sign_schnorr(m) + bytearray([pabtc.core.sighash_all]),
-                pabtc.secp256k1_key.PriKey(3).sign_schnorr(m) + bytearray([pabtc.core.sighash_all]),
+                pabtc.secp256k1_key.PriKey(4).sign_schnorr(m) + bytearray([pabtc.transaction.sighash_all]),
+                pabtc.secp256k1_key.PriKey(3).sign_schnorr(m) + bytearray([pabtc.transaction.sighash_all]),
                 mast.r.script,
                 bytearray([self.prefix]) + pubkey.sec()[1:] + mast.l.hash,
             ]

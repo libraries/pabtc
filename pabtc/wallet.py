@@ -5,14 +5,14 @@ import requests
 
 import pabtc.address
 import pabtc.config
-import pabtc.core
 import pabtc.denomination
 import pabtc.rpc
+import pabtc.transaction
 
 
 class Analyzer:
     # Analyzer is a simple transaction analyzer to reject transactions that are obviously wrong.
-    def __init__(self, tx: pabtc.core.Transaction) -> None:
+    def __init__(self, tx: pabtc.transaction.Transaction) -> None:
         self.tx = tx
 
     def analyze_mining_fee(self) -> None:
@@ -44,7 +44,7 @@ class Analyzer:
 class Utxo:
     # Utxo stands for unspent transaction output. It represents an unspent output that can be used as an input in a new
     # transaction.
-    def __init__(self, out_point: pabtc.core.OutPoint, out: pabtc.core.TxOut) -> None:
+    def __init__(self, out_point: pabtc.transaction.OutPoint, out: pabtc.transaction.TxOut) -> None:
         self.out_point = out_point
         self.out = out
 
@@ -73,11 +73,11 @@ class SearcherCore:
     def unspent(self, addr: str) -> list[Utxo]:
         r = []
         for e in pabtc.rpc.list_unspent([addr]):
-            out_point = pabtc.core.OutPoint(bytearray.fromhex(e['txid'])[::-1], e['vout'])
+            out_point = pabtc.transaction.OutPoint(bytearray.fromhex(e['txid'])[::-1], e['vout'])
             script_pubkey = bytearray.fromhex(e['scriptPubKey'])
             amount = e['amount'] * pabtc.denomination.bitcoin
             amount = int(amount.to_integral_exact())
-            utxo = Utxo(out_point, pabtc.core.TxOut(amount, script_pubkey))
+            utxo = Utxo(out_point, pabtc.transaction.TxOut(amount, script_pubkey))
             r.append(utxo)
         return r
 
@@ -99,11 +99,11 @@ class SearcherMempoolSpace:
     def unspent(self, addr: str) -> list[Utxo]:
         r = []
         for e in requests.get(self.request(addr)).json():
-            out_point = pabtc.core.OutPoint(bytearray.fromhex(e['txid'])[::-1], e['vout'])
+            out_point = pabtc.transaction.OutPoint(bytearray.fromhex(e['txid'])[::-1], e['vout'])
             # Mempool's api does not provide script_pubkey, so we have to infer it from the address.
             script_pubkey = pabtc.address.into_script_pubkey(addr)
             amount = e['value']
-            utxo = Utxo(out_point, pabtc.core.TxOut(amount, script_pubkey))
+            utxo = Utxo(out_point, pabtc.transaction.TxOut(amount, script_pubkey))
             r.append(utxo)
         return r
 
@@ -135,7 +135,7 @@ class Signer(abc.ABC):
         return {}
 
     @abc.abstractmethod
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         # Sign the transaction in place.
         pass
 
@@ -158,11 +158,11 @@ class Signerp2pkh(Signer):
             'addr': self.addr,
         }
 
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         for i, e in enumerate(tx.vin):
-            m = tx.digest_legacy(i, pabtc.core.sighash_all, self.script)
+            m = tx.digest_legacy(i, pabtc.transaction.sighash_all, self.script)
             s = self.prikey.sign_ecdsa_der(m)
-            s.append(pabtc.core.sighash_all)
+            s.append(pabtc.transaction.sighash_all)
             e.script_sig = pabtc.script.ScriptSig.p2pkh(s, self.pubkey)
 
 
@@ -188,12 +188,12 @@ class Signerp2shp2ms(Signer):
             'addr': self.addr,
         }
 
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         for i, e in enumerate(tx.vin):
             sig = []
             for prikey in self.prikey:
-                s = prikey.sign_ecdsa_der(tx.digest_legacy(i, pabtc.core.sighash_all, self.redeem))
-                s.append(pabtc.core.sighash_all)
+                s = prikey.sign_ecdsa_der(tx.digest_legacy(i, pabtc.transaction.sighash_all, self.redeem))
+                s.append(pabtc.transaction.sighash_all)
                 sig.append(s)
             e.script_sig = pabtc.script.ScriptSig.p2sh_p2ms(sig, len(self.prikey), self.pubkey)
 
@@ -216,13 +216,13 @@ class Signerp2shp2wpkh(Signer):
             'addr': self.addr,
         }
 
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         # See: https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#p2wpkh-nested-in-bip16-p2sh
         for i, e in enumerate(tx.vin):
             e.script_sig = pabtc.script.ScriptSig.p2sh_p2wpkh(self.pubkey.hash())
-            m = tx.digest_segwit_v0(i, pabtc.core.sighash_all, pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()))
+            m = tx.digest_segwit_v0(i, pabtc.transaction.sighash_all, pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()))
             s = self.prikey.sign_ecdsa_der(m)
-            s.append(pabtc.core.sighash_all)
+            s.append(pabtc.transaction.sighash_all)
             e.witness = [s, self.pubkey.sec()]
 
 
@@ -244,12 +244,12 @@ class Signerp2wpkh(Signer):
             'addr': self.addr,
         }
 
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         # See: https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#p2wpkh
         for i, e in enumerate(tx.vin):
-            m = tx.digest_segwit_v0(i, pabtc.core.sighash_all, pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()))
+            m = tx.digest_segwit_v0(i, pabtc.transaction.sighash_all, pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()))
             s = self.prikey.sign_ecdsa_der(m)
-            s.append(pabtc.core.sighash_all)
+            s.append(pabtc.transaction.sighash_all)
             e.witness = [s, self.pubkey.sec()]
 
 
@@ -275,15 +275,15 @@ class Signerp2wshp2ms(Signer):
             'addr': self.addr,
         }
 
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         for i, e in enumerate(tx.vin):
             # The op_checkmultisig opcode has a bug where it pops one extra element off the stack than it needs to.
             # This is why the witness includes an extra "dummy value" (00) before the signatures when using a p2ms as
             # the Witness Script.
             sig = [bytearray()]
             for prikey in self.prikey:
-                s = prikey.sign_ecdsa_der(tx.digest_segwit_v0(i, pabtc.core.sighash_all, self.redeem))
-                s.append(pabtc.core.sighash_all)
+                s = prikey.sign_ecdsa_der(tx.digest_segwit_v0(i, pabtc.transaction.sighash_all, self.redeem))
+                s.append(pabtc.transaction.sighash_all)
                 sig.append(s)
             e.witness = sig + [self.redeem]
 
@@ -310,11 +310,11 @@ class Signerp2tr(Signer):
             'addr': self.addr,
         }
 
-    def sign(self, tx: pabtc.core.Transaction) -> None:
+    def sign(self, tx: pabtc.transaction.Transaction) -> None:
         # See: https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki
         for i, e in enumerate(tx.vin):
-            m = tx.digest_segwit_v1(i, pabtc.core.sighash_all, bytearray())
-            s = self.prikey_tweak.sign_schnorr(m) + bytearray([pabtc.core.sighash_all])
+            m = tx.digest_segwit_v1(i, pabtc.transaction.sighash_all, bytearray())
+            s = self.prikey_tweak.sign_schnorr(m) + bytearray([pabtc.transaction.sighash_all])
             e.witness = [s]
 
 
@@ -350,11 +350,11 @@ class Wallet:
         fr = pabtc.config.current.wallet.fee_rate
         if fr == 0:
             fr = int(pabtc.rpc.estimate_smart_fee(6)['feerate'] * pabtc.denomination.bitcoin / 1000)
-        tx = pabtc.core.Transaction(2, [], [], 0)
-        tx.vout.append(pabtc.core.TxOut(accept_value, accept_script))
-        tx.vout.append(pabtc.core.TxOut(change_value, change_script))
+        tx = pabtc.transaction.Transaction(2, [], [], 0)
+        tx.vout.append(pabtc.transaction.TxOut(accept_value, accept_script))
+        tx.vout.append(pabtc.transaction.TxOut(change_value, change_script))
         for utxo in self.unspent():
-            txin = pabtc.core.TxIn(utxo.out_point, bytearray(), 0xffffffff, [])
+            txin = pabtc.transaction.TxIn(utxo.out_point, bytearray(), 0xffffffff, [])
             tx.vin.append(txin)
             sender_value += utxo.out.value
             change_value = sender_value - accept_value - tx.vbytes() * fr
@@ -376,10 +376,10 @@ class Wallet:
         fr = pabtc.config.current.wallet.fee_rate
         if fr == 0:
             fr = int(pabtc.rpc.estimate_smart_fee(6)['feerate'] * pabtc.denomination.bitcoin / 1000)
-        tx = pabtc.core.Transaction(2, [], [], 0)
-        tx.vout.append(pabtc.core.TxOut(accept_value, accept_script))
+        tx = pabtc.transaction.Transaction(2, [], [], 0)
+        tx.vout.append(pabtc.transaction.TxOut(accept_value, accept_script))
         for utxo in self.unspent():
-            txin = pabtc.core.TxIn(utxo.out_point, bytearray(), 0xffffffff, [])
+            txin = pabtc.transaction.TxIn(utxo.out_point, bytearray(), 0xffffffff, [])
             tx.vin.append(txin)
             sender_value += utxo.out.value
         accept_value = sender_value - tx.vbytes() * fr

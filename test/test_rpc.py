@@ -26,7 +26,7 @@ def test_sign_message_with_privkey():
     prikey = pabtc.secp256k1_key.PriKey(1)
     pubkey = prikey.pubkey()
     sigs = pabtc.rpc.sign_message_with_privkey(prikey.wif(), 'my message')
-    assert pabtc.core.Message('my message').pubkey(sigs) == pubkey
+    assert pabtc.misc.Message('my message').pubkey(sigs) == pubkey
 
 
 def test_validate_address():
@@ -61,5 +61,5 @@ def test_verify_message():
     prikey = pabtc.secp256k1_key.PriKey(1)
     pubkey = prikey.pubkey()
     addr = pabtc.address.p2pkh(pubkey.hash())
-    sigs = pabtc.core.Message('my message').sign(prikey)
+    sigs = pabtc.misc.Message('my message').sign(prikey)
     assert pabtc.rpc.verify_message(addr, sigs, 'my message') is True

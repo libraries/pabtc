@@ -3,10 +3,10 @@ from . import base58
 from . import bech32
 from . import compact_size
 from . import config
-from . import core
 from . import denomination
 from . import der
 from . import hash
+from . import misc
 from . import mnemonic
 from . import objectdict
 from . import opcode
@@ -19,4 +19,5 @@ from . import secp256k1_key
 from . import secp256k1_schnorr
 from . import secp256k1_taproot
 from . import secp256k1
+from . import transaction
 from . import wallet
