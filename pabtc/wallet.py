@@ -100,7 +100,7 @@ class SearcherMempoolSpace:
         for e in requests.get(self.request(addr)).json():
             out_point = pabtc.core.OutPoint(bytearray.fromhex(e['txid'])[::-1], e['vout'])
             # Mempool's api does not provide script_pubkey, so we have to infer it from the address.
-            script_pubkey = pabtc.core.ScriptPubKey.from_address(addr)
+            script_pubkey = pabtc.core.Address.into_script_pubkey(addr)
             amount = e['value']
             utxo = Utxo(out_point, pabtc.core.TxOut(amount, script_pubkey))
             r.append(utxo)
@@ -143,7 +143,7 @@ class Signerp2pkh(Signer):
     def __init__(self, prikey: pabtc.secp256k1_key.PriKey) -> None:
         self.prikey = prikey
         self.pubkey = self.prikey.pubkey()
-        self.script = pabtc.core.ScriptPubKey.p2pkh(self.pubkey.hash())
+        self.script = pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash())
         self.addr = pabtc.core.Address.p2pkh(self.pubkey.hash())
 
     def __repr__(self) -> str:
@@ -162,16 +162,16 @@ class Signerp2pkh(Signer):
             m = tx.digest_legacy(i, pabtc.core.sighash_all, self.script)
             s = self.prikey.sign_ecdsa_der(m)
             s.append(pabtc.core.sighash_all)
-            e.script_sig = pabtc.core.ScriptSig.p2pkh(s, self.pubkey)
+            e.script_sig = pabtc.script.ScriptSig.p2pkh(s, self.pubkey)
 
 
 class Signerp2shp2ms(Signer):
     def __init__(self, prikey: list[pabtc.secp256k1_key.PriKey], pubkey: list[pabtc.secp256k1_key.PubKey]) -> None:
         self.prikey = prikey
         self.pubkey = pubkey
-        self.redeem = pabtc.core.ScriptPubKey.p2ms(len(prikey), pubkey)
+        self.redeem = pabtc.script.ScriptPubKey.p2ms(len(prikey), pubkey)
         self.redeem_hash = pabtc.hash.hash160(self.redeem)
-        self.script = pabtc.core.ScriptPubKey.p2sh(self.redeem_hash)
+        self.script = pabtc.script.ScriptPubKey.p2sh(self.redeem_hash)
         self.addr = pabtc.core.Address.p2sh(self.redeem_hash)
 
     def __repr__(self) -> str:
@@ -194,14 +194,14 @@ class Signerp2shp2ms(Signer):
                 s = prikey.sign_ecdsa_der(tx.digest_legacy(i, pabtc.core.sighash_all, self.redeem))
                 s.append(pabtc.core.sighash_all)
                 sig.append(s)
-            e.script_sig = pabtc.core.ScriptSig.p2sh_p2ms(sig, len(self.prikey), self.pubkey)
+            e.script_sig = pabtc.script.ScriptSig.p2sh_p2ms(sig, len(self.prikey), self.pubkey)
 
 
 class Signerp2shp2wpkh(Signer):
     def __init__(self, prikey: pabtc.secp256k1_key.PriKey) -> None:
         self.prikey = prikey
         self.pubkey = prikey.pubkey()
-        self.script = pabtc.core.ScriptPubKey.p2sh_p2wpkh(self.pubkey.hash())
+        self.script = pabtc.script.ScriptPubKey.p2sh_p2wpkh(self.pubkey.hash())
         self.addr = pabtc.core.Address.p2sh_p2wpkh(self.pubkey.hash())
 
     def __repr__(self) -> str:
@@ -218,8 +218,8 @@ class Signerp2shp2wpkh(Signer):
     def sign(self, tx: pabtc.core.Transaction) -> None:
         # See: https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#p2wpkh-nested-in-bip16-p2sh
         for i, e in enumerate(tx.vin):
-            e.script_sig = pabtc.core.ScriptSig.p2sh_p2wpkh(self.pubkey.hash())
-            m = tx.digest_segwit_v0(i, pabtc.core.sighash_all, pabtc.core.ScriptPubKey.p2pkh(self.pubkey.hash()))
+            e.script_sig = pabtc.script.ScriptSig.p2sh_p2wpkh(self.pubkey.hash())
+            m = tx.digest_segwit_v0(i, pabtc.core.sighash_all, pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()))
             s = self.prikey.sign_ecdsa_der(m)
             s.append(pabtc.core.sighash_all)
             e.witness = [s, self.pubkey.sec()]
@@ -229,7 +229,7 @@ class Signerp2wpkh(Signer):
     def __init__(self, prikey: pabtc.secp256k1_key.PriKey) -> None:
         self.prikey = prikey
         self.pubkey = prikey.pubkey()
-        self.script = pabtc.core.ScriptPubKey.p2wpkh(self.pubkey.hash())
+        self.script = pabtc.script.ScriptPubKey.p2wpkh(self.pubkey.hash())
         self.addr = pabtc.core.Address.p2wpkh(self.pubkey.hash())
 
     def __repr__(self) -> str:
@@ -246,7 +246,7 @@ class Signerp2wpkh(Signer):
     def sign(self, tx: pabtc.core.Transaction) -> None:
         # See: https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#p2wpkh
         for i, e in enumerate(tx.vin):
-            m = tx.digest_segwit_v0(i, pabtc.core.sighash_all, pabtc.core.ScriptPubKey.p2pkh(self.pubkey.hash()))
+            m = tx.digest_segwit_v0(i, pabtc.core.sighash_all, pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()))
             s = self.prikey.sign_ecdsa_der(m)
             s.append(pabtc.core.sighash_all)
             e.witness = [s, self.pubkey.sec()]
@@ -256,9 +256,9 @@ class Signerp2wshp2ms(Signer):
     def __init__(self, prikey: list[pabtc.secp256k1_key.PriKey], pubkey: list[pabtc.secp256k1_key.PubKey]) -> None:
         self.prikey = prikey
         self.pubkey = pubkey
-        self.redeem = pabtc.core.ScriptPubKey.p2ms(len(prikey), pubkey)
+        self.redeem = pabtc.script.ScriptPubKey.p2ms(len(prikey), pubkey)
         self.redeem_hash = pabtc.hash.sha256(self.redeem)
-        self.script = pabtc.core.ScriptPubKey.p2wsh(self.redeem_hash)
+        self.script = pabtc.script.ScriptPubKey.p2wsh(self.redeem_hash)
         self.addr = pabtc.core.Address.p2wsh(self.redeem_hash)
 
     def __repr__(self) -> str:
@@ -294,7 +294,7 @@ class Signerp2tr(Signer):
         self.merkle = merkle
         self.prikey_tweak = self.prikey.tr(merkle)
         self.pubkey_tweak = self.pubkey.tr(merkle)
-        self.script = pabtc.core.ScriptPubKey.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
+        self.script = pabtc.script.ScriptPubKey.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
         self.addr = pabtc.core.Address.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
 
     def __repr__(self) -> str:

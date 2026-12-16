@@ -2,6 +2,7 @@ import pabtc.hash
 import pabtc.opcode
 import pabtc.secp256k1_key
 
+
 class ScriptPubKey:
     # The Script pubkey is the locking code for an output. It's made up of script, which is a mini programming language
     # that allows you to place different types of locks on your outputs.
@@ -106,6 +107,7 @@ class ScriptPubKey:
         data.extend(pabtc.opcode.op_pushdata(root))
         return data
 
+
 class ScriptSig:
     # A script sig provides the unlocking code for a previous output. Each output in a transaction has a locking code
     # placed on it. So when you come to select one as an input in a future transaction, you need to supply an unlocking
@@ -162,3 +164,47 @@ class ScriptSig:
         script = bytearray()
         redeem = ScriptPubKey.p2wsh(redeem_hash)
         return cls.p2sh(script, redeem)
+
+
+class TapBranch:
+    def __init__(self, l: TapBranch | TapLeaf, r: TapBranch | TapLeaf) -> None:
+        self.l = l
+        self.r = r
+        self.hash = pabtc.hash.tagged('TapBranch', bytearray().join(sorted([l.hash, r.hash])))
+
+
+class TapLeaf:
+    def __init__(self, script: bytearray) -> None:
+        self.script = script
+        data = bytearray()
+        # Leaf version: currently, only 0xc0 is defined.
+        data.append(0xc0)
+        data.extend(pabtc.compact_size.encode(len(script)))
+        data.extend(script)
+        self.hash = pabtc.hash.tagged('TapLeaf', data)
+
+
+class TapScript:
+    # The custom locking scripts inside p2tr use a slightly modified version of script.
+
+    @classmethod
+    def p2pk(cls, pubkey: pabtc.secp256k1_key.PubKey) -> bytearray:
+        data = bytearray()
+        data.extend(pabtc.opcode.op_pushdata(bytearray(pubkey.x.to_bytes(32))))
+        data.append(pabtc.opcode.op_checksig)
+        return data
+
+    @classmethod
+    def p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
+        assert 1 <= len(pubkey) <= 16
+        assert 1 <= m <= 16
+        assert m <= len(pubkey)
+        data = bytearray()
+        data.extend(pabtc.opcode.op_pushdata(bytearray(pubkey[0].x.to_bytes(32))))
+        data.append(pabtc.opcode.op_checksig)
+        for e in pubkey[1:]:
+            data.extend(pabtc.opcode.op_pushdata(bytearray(e.x.to_bytes(32))))
+            data.append(pabtc.opcode.op_checksigadd)
+        data.append(pabtc.opcode.op_n(m))
+        data.append(pabtc.opcode.op_equal)
+        return data

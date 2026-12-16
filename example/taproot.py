@@ -7,9 +7,9 @@ import pabtc
 # and the other is an 2-of-2 multisig script.
 prikey = pabtc.secp256k1_key.PriKey(1)
 pubkey = prikey.pubkey()
-mast = pabtc.core.TapBranch(
-    pabtc.core.TapLeaf(pabtc.core.TapScript.p2pk(pabtc.secp256k1_key.PriKey(2).pubkey())),
-    pabtc.core.TapLeaf(pabtc.core.TapScript.p2ms(2, [pabtc.secp256k1_key.PriKey(3).pubkey(), pabtc.secp256k1_key.PriKey(4).pubkey()])),
+mast = pabtc.script.TapBranch(
+    pabtc.script.TapLeaf(pabtc.script.TapScript.p2pk(pabtc.secp256k1_key.PriKey(2).pubkey())),
+    pabtc.script.TapLeaf(pabtc.script.TapScript.p2ms(2, [pabtc.secp256k1_key.PriKey(3).pubkey(), pabtc.secp256k1_key.PriKey(4).pubkey()])),
 )
 prikey_tweak = prikey.tr(mast.hash)
 pubkey_tweak = pubkey.tr(mast.hash)
@@ -18,12 +18,12 @@ root = bytearray(pubkey_tweak.x.to_bytes(32))
 
 class Signerp2trp2pk(pabtc.wallet.Signer):
     def __init__(self) -> None:
-        self.script = pabtc.core.ScriptPubKey.p2tr(root)
+        self.script = pabtc.script.ScriptPubKey.p2tr(root)
         self.prefix = 0xc0 + (pubkey.y & 1)
         self.addr = pabtc.core.Address.p2tr(root)
 
     def sign(self, tx: pabtc.core.Transaction) -> None:
-        assert isinstance(mast.l, pabtc.core.TapLeaf)
+        assert isinstance(mast.l, pabtc.script.TapLeaf)
         for i, e in enumerate(tx.vin):
             m = tx.digest_segwit_v1(i, pabtc.core.sighash_all, mast.l.script)
             e.witness = [
@@ -35,12 +35,12 @@ class Signerp2trp2pk(pabtc.wallet.Signer):
 
 class Signerp2trp2ms(pabtc.wallet.Signer):
     def __init__(self) -> None:
-        self.script = pabtc.core.ScriptPubKey.p2tr(root)
+        self.script = pabtc.script.ScriptPubKey.p2tr(root)
         self.prefix = 0xc0 + (pubkey.y & 1)
         self.addr = pabtc.core.Address.p2tr(root)
 
     def sign(self, tx: pabtc.core.Transaction) -> None:
-        assert isinstance(mast.r, pabtc.core.TapLeaf)
+        assert isinstance(mast.r, pabtc.script.TapLeaf)
         for i, e in enumerate(tx.vin):
             m = tx.digest_segwit_v1(i, pabtc.core.sighash_all, mast.r.script)
             e.witness = [

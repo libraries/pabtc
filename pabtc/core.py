@@ -23,7 +23,6 @@ sighash_single = 0x03
 sighash_anyone_can_pay = 0x80
 
 
-
 class Address:
     # Bitcoin address is a string that represents a destination for a bitcoin payment.
 
@@ -151,7 +150,6 @@ class Address:
         return pabtc.bech32.encode_segwit_addr(pabtc.config.current.prefix.bech32, 2, root)
 
 
-
 class Difficulty:
     # Difficulty: See https://en.bitcoin.it/wiki/Difficulty.
 
@@ -186,50 +184,6 @@ class Difficulty:
     def hash_rate(cls, bits: int) -> float:
         # Get network hash rate results in a given difficulty. The result is in hashes per second.
         return cls.p(bits) * 2**32 / 600
-
-
-class TapBranch:
-    def __init__(self, l: TapBranch | TapLeaf, r: TapBranch | TapLeaf) -> None:
-        self.l = l
-        self.r = r
-        self.hash = pabtc.hash.tagged('TapBranch', bytearray().join(sorted([l.hash, r.hash])))
-
-
-class TapLeaf:
-    def __init__(self, script: bytearray) -> None:
-        self.script = script
-        data = bytearray()
-        # Leaf version: currently, only 0xc0 is defined.
-        data.append(0xc0)
-        data.extend(pabtc.compact_size.encode(len(script)))
-        data.extend(script)
-        self.hash = pabtc.hash.tagged('TapLeaf', data)
-
-
-class TapScript:
-    # The custom locking scripts inside p2tr use a slightly modified version of script.
-
-    @classmethod
-    def p2pk(cls, pubkey: pabtc.secp256k1_key.PubKey) -> bytearray:
-        data = bytearray()
-        data.extend(pabtc.opcode.op_pushdata(bytearray(pubkey.x.to_bytes(32))))
-        data.append(pabtc.opcode.op_checksig)
-        return data
-
-    @classmethod
-    def p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> bytearray:
-        assert 1 <= len(pubkey) <= 16
-        assert 1 <= m <= 16
-        assert m <= len(pubkey)
-        data = bytearray()
-        data.extend(pabtc.opcode.op_pushdata(bytearray(pubkey[0].x.to_bytes(32))))
-        data.append(pabtc.opcode.op_checksig)
-        for e in pubkey[1:]:
-            data.extend(pabtc.opcode.op_pushdata(bytearray(e.x.to_bytes(32))))
-            data.append(pabtc.opcode.op_checksigadd)
-        data.append(pabtc.opcode.op_n(m))
-        data.append(pabtc.opcode.op_equal)
-        return data
 
 
 class HashType:
