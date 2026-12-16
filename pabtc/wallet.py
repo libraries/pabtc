@@ -3,6 +3,7 @@ import json
 
 import requests
 
+import pabtc.address
 import pabtc.config
 import pabtc.core
 import pabtc.denomination
@@ -33,7 +34,7 @@ class Analyzer:
         # addresses that are not standard or potentially unsafe.
         for output in self.tx.vout:
             script = output.script_pubkey
-            assert pabtc.core.Address.from_script_pubkey(script)
+            assert pabtc.address.from_script_pubkey(script)
 
     def analyze(self) -> None:
         self.analyze_mining_fee()
@@ -100,7 +101,7 @@ class SearcherMempoolSpace:
         for e in requests.get(self.request(addr)).json():
             out_point = pabtc.core.OutPoint(bytearray.fromhex(e['txid'])[::-1], e['vout'])
             # Mempool's api does not provide script_pubkey, so we have to infer it from the address.
-            script_pubkey = pabtc.core.Address.into_script_pubkey(addr)
+            script_pubkey = pabtc.address.into_script_pubkey(addr)
             amount = e['value']
             utxo = Utxo(out_point, pabtc.core.TxOut(amount, script_pubkey))
             r.append(utxo)
@@ -144,7 +145,7 @@ class Signerp2pkh(Signer):
         self.prikey = prikey
         self.pubkey = self.prikey.pubkey()
         self.script = pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash())
-        self.addr = pabtc.core.Address.p2pkh(self.pubkey.hash())
+        self.addr = pabtc.address.p2pkh(self.pubkey.hash())
 
     def __repr__(self) -> str:
         return json.dumps(self.json())
@@ -172,7 +173,7 @@ class Signerp2shp2ms(Signer):
         self.redeem = pabtc.script.ScriptPubKey.p2ms(len(prikey), pubkey)
         self.redeem_hash = pabtc.hash.hash160(self.redeem)
         self.script = pabtc.script.ScriptPubKey.p2sh(self.redeem_hash)
-        self.addr = pabtc.core.Address.p2sh(self.redeem_hash)
+        self.addr = pabtc.address.p2sh(self.redeem_hash)
 
     def __repr__(self) -> str:
         return json.dumps(self.json())
@@ -202,7 +203,7 @@ class Signerp2shp2wpkh(Signer):
         self.prikey = prikey
         self.pubkey = prikey.pubkey()
         self.script = pabtc.script.ScriptPubKey.p2sh_p2wpkh(self.pubkey.hash())
-        self.addr = pabtc.core.Address.p2sh_p2wpkh(self.pubkey.hash())
+        self.addr = pabtc.address.p2sh_p2wpkh(self.pubkey.hash())
 
     def __repr__(self) -> str:
         return json.dumps(self.json())
@@ -230,7 +231,7 @@ class Signerp2wpkh(Signer):
         self.prikey = prikey
         self.pubkey = prikey.pubkey()
         self.script = pabtc.script.ScriptPubKey.p2wpkh(self.pubkey.hash())
-        self.addr = pabtc.core.Address.p2wpkh(self.pubkey.hash())
+        self.addr = pabtc.address.p2wpkh(self.pubkey.hash())
 
     def __repr__(self) -> str:
         return json.dumps(self.json())
@@ -259,7 +260,7 @@ class Signerp2wshp2ms(Signer):
         self.redeem = pabtc.script.ScriptPubKey.p2ms(len(prikey), pubkey)
         self.redeem_hash = pabtc.hash.sha256(self.redeem)
         self.script = pabtc.script.ScriptPubKey.p2wsh(self.redeem_hash)
-        self.addr = pabtc.core.Address.p2wsh(self.redeem_hash)
+        self.addr = pabtc.address.p2wsh(self.redeem_hash)
 
     def __repr__(self) -> str:
         return json.dumps(self.json())
@@ -295,7 +296,7 @@ class Signerp2tr(Signer):
         self.prikey_tweak = self.prikey.tr(merkle)
         self.pubkey_tweak = self.pubkey.tr(merkle)
         self.script = pabtc.script.ScriptPubKey.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
-        self.addr = pabtc.core.Address.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
+        self.addr = pabtc.address.p2tr(bytearray(self.pubkey_tweak.x.to_bytes(32)))
 
     def __repr__(self) -> str:
         return json.dumps(self.json())

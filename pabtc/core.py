@@ -3,15 +3,10 @@ import io
 import json
 import math
 
-import pabtc.base58
-import pabtc.bech32
 import pabtc.compact_size
-import pabtc.config
 import pabtc.denomination
 import pabtc.hash
-import pabtc.opcode
 import pabtc.rpc
-import pabtc.script
 import pabtc.secp256k1
 import pabtc.secp256k1_ecdsa
 import pabtc.secp256k1_key
@@ -21,133 +16,6 @@ sighash_all = 0x01
 sighash_none = 0x02
 sighash_single = 0x03
 sighash_anyone_can_pay = 0x80
-
-
-class Address:
-    # Bitcoin address is a string that represents a destination for a bitcoin payment.
-
-    @classmethod
-    def from_script_pubkey(cls, script_pubkey: bytearray) -> str:
-        if len(script_pubkey) == 25 and all([
-            script_pubkey[0x00] == pabtc.opcode.op_dup,
-            script_pubkey[0x01] == pabtc.opcode.op_hash160,
-            script_pubkey[0x02] == pabtc.opcode.op_data_20,
-            script_pubkey[0x17] == pabtc.opcode.op_equalverify,
-            script_pubkey[0x18] == pabtc.opcode.op_checksig,
-        ]):
-            return cls.p2pkh(script_pubkey[0x03:0x17])
-        if len(script_pubkey) == 23 and all([
-            script_pubkey[0x00] == pabtc.opcode.op_hash160,
-            script_pubkey[0x01] == pabtc.opcode.op_data_20,
-            script_pubkey[0x16] == pabtc.opcode.op_equal,
-        ]):
-            return cls.p2sh(script_pubkey[0x02:0x16])
-        if len(script_pubkey) == 22 and all([
-            script_pubkey[0x00] == pabtc.opcode.op_0,
-            script_pubkey[0x01] == pabtc.opcode.op_data_20,
-        ]):
-            return cls.p2wpkh(script_pubkey[0x02:0x16])
-        if len(script_pubkey) == 34 and all([
-            script_pubkey[0x00] == pabtc.opcode.op_0,
-            script_pubkey[0x01] == pabtc.opcode.op_data_32,
-        ]):
-            return cls.p2wsh(script_pubkey[0x02:0x22])
-        if len(script_pubkey) == 34 and all([
-            script_pubkey[0x00] == pabtc.opcode.op_1,
-            script_pubkey[0x01] == pabtc.opcode.op_data_32,
-        ]):
-            return cls.p2tr(script_pubkey[0x02:0x22])
-        if len(script_pubkey) == 34 and all([
-            script_pubkey[0x00] == pabtc.opcode.op_2,
-            script_pubkey[0x01] == pabtc.opcode.op_data_32,
-        ]):
-            return cls.p2mr(script_pubkey[0x02:0x22])
-        raise Exception('unreachable')
-
-    @classmethod
-    def into_script_pubkey(cls, address: str) -> bytearray:
-        if address.startswith(pabtc.config.current.prefix.bech32):
-            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'q':
-                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 0, address)
-                if len(data) == 20:
-                    return pabtc.script.ScriptPubKey.p2wpkh(data)
-                if len(data) == 32:
-                    return pabtc.script.ScriptPubKey.p2wsh(data)
-            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'p':
-                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 1, address)
-                return pabtc.script.ScriptPubKey.p2tr(data)
-            if address[len(pabtc.config.current.prefix.bech32) + 1] == 'z':
-                data = pabtc.bech32.decode_segwit_addr(pabtc.config.current.prefix.bech32, 2, address)
-                return pabtc.script.ScriptPubKey.p2mr(data)
-        data = pabtc.base58.decode(address)
-        assert len(data) == 25
-        if data[0] == pabtc.config.current.prefix.base58.p2pkh:
-            assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
-            return pabtc.script.ScriptPubKey.p2pkh(data[0x01:0x15])
-        if data[0] == pabtc.config.current.prefix.base58.p2sh:
-            assert pabtc.hash.hash256(data[0x00:0x15])[:4] == data[0x15:0x19]
-            return pabtc.script.ScriptPubKey.p2sh(data[0x01:0x15])
-        raise Exception('unreachable')
-
-    @classmethod
-    def p2pkh(cls, pubkey_hash: bytearray) -> str:
-        assert len(pubkey_hash) == 20
-        data = bytearray([pabtc.config.current.prefix.base58.p2pkh]) + pubkey_hash
-        chk4 = pabtc.hash.hash256(data)[:4]
-        return pabtc.base58.encode(data + chk4)
-
-    @classmethod
-    def p2sh(cls, redeem_hash: bytearray) -> str:
-        assert len(redeem_hash) == 20
-        data = bytearray([pabtc.config.current.prefix.base58.p2sh]) + redeem_hash
-        chk4 = pabtc.hash.hash256(data)[:4]
-        return pabtc.base58.encode(data + chk4)
-
-    @classmethod
-    def p2sh_p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> str:
-        redeem = pabtc.script.ScriptPubKey.p2ms(m, pubkey)
-        redeem_hash = pabtc.hash.hash160(redeem)
-        return cls.p2sh(redeem_hash)
-
-    @classmethod
-    def p2sh_p2wpkh(cls, pubkey_hash: bytearray) -> str:
-        assert len(pubkey_hash) == 20
-        redeem = pabtc.script.ScriptPubKey.p2wpkh(pubkey_hash)
-        redeem_hash = pabtc.hash.hash160(redeem)
-        return cls.p2sh(redeem_hash)
-
-    @classmethod
-    def p2sh_p2wsh(cls, redeem_hash: bytearray) -> str:
-        assert len(redeem_hash) == 32
-        redeem = pabtc.script.ScriptPubKey.p2wsh(redeem_hash)
-        redeem_hash = pabtc.hash.hash160(redeem)
-        return cls.p2sh(redeem_hash)
-
-    @classmethod
-    def p2wpkh(cls, pubkey_hash: bytearray) -> str:
-        assert len(pubkey_hash) == 20
-        return pabtc.bech32.encode_segwit_addr(pabtc.config.current.prefix.bech32, 0, pubkey_hash)
-
-    @classmethod
-    def p2wsh(cls, redeem_hash: bytearray) -> str:
-        assert len(redeem_hash) == 32
-        return pabtc.bech32.encode_segwit_addr(pabtc.config.current.prefix.bech32, 0, redeem_hash)
-
-    @classmethod
-    def p2wsh_p2ms(cls, m: int, pubkey: list[pabtc.secp256k1_key.PubKey]) -> str:
-        redeem = pabtc.script.ScriptPubKey.p2ms(m, pubkey)
-        redeem_hash = pabtc.hash.sha256(redeem)
-        return cls.p2wsh(redeem_hash)
-
-    @classmethod
-    def p2tr(cls, root: bytearray) -> str:
-        assert len(root) == 32
-        return pabtc.bech32.encode_segwit_addr(pabtc.config.current.prefix.bech32, 1, root)
-
-    @classmethod
-    def p2mr(cls, root: bytearray) -> str:
-        assert len(root) == 32
-        return pabtc.bech32.encode_segwit_addr(pabtc.config.current.prefix.bech32, 2, root)
 
 
 class Difficulty:

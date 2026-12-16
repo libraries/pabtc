@@ -19,7 +19,7 @@ class Signerp2mrp2pk(pabtc.wallet.Signer):
         # In p2tr, the least significant bit is the parity bit of the output public key's y-coordinate, which can be
         # either 0 or 1. In p2mr, which has no internal key/key path cost, this bit is always 1.
         self.prefix = 0xc0 + 1
-        self.addr = pabtc.core.Address.p2mr(root)
+        self.addr = pabtc.address.p2mr(root)
 
     def sign(self, tx: pabtc.core.Transaction) -> None:
         assert isinstance(mast.l, pabtc.script.TapLeaf)
@@ -38,7 +38,7 @@ class Signerp2mrp2ms(pabtc.wallet.Signer):
         # In p2tr, the least significant bit is the parity bit of the output public key's y-coordinate, which can be
         # either 0 or 1. In p2mr, which has no internal key/key path cost, this bit is always 1.
         self.prefix = 0xc0 + 1
-        self.addr = pabtc.core.Address.p2mr(root)
+        self.addr = pabtc.address.p2mr(root)
 
     def sign(self, tx: pabtc.core.Transaction) -> None:
         assert isinstance(mast.r, pabtc.script.TapLeaf)

@@ -1,3 +1,4 @@
+from . import address
 from . import base58
 from . import bech32
 from . import compact_size

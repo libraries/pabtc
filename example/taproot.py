@@ -20,7 +20,7 @@ class Signerp2trp2pk(pabtc.wallet.Signer):
     def __init__(self) -> None:
         self.script = pabtc.script.ScriptPubKey.p2tr(root)
         self.prefix = 0xc0 + (pubkey.y & 1)
-        self.addr = pabtc.core.Address.p2tr(root)
+        self.addr = pabtc.address.p2tr(root)
 
     def sign(self, tx: pabtc.core.Transaction) -> None:
         assert isinstance(mast.l, pabtc.script.TapLeaf)
@@ -37,7 +37,7 @@ class Signerp2trp2ms(pabtc.wallet.Signer):
     def __init__(self) -> None:
         self.script = pabtc.script.ScriptPubKey.p2tr(root)
         self.prefix = 0xc0 + (pubkey.y & 1)
-        self.addr = pabtc.core.Address.p2tr(root)
+        self.addr = pabtc.address.p2tr(root)
 
     def sign(self, tx: pabtc.core.Transaction) -> None:
         assert isinstance(mast.r, pabtc.script.TapLeaf)
