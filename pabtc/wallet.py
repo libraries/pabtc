@@ -220,7 +220,11 @@ class Signerp2shp2wpkh(Signer):
         # See: https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#p2wpkh-nested-in-bip16-p2sh
         for i, e in enumerate(tx.vin):
             e.script_sig = pabtc.script.ScriptSig.p2sh_p2wpkh(self.pubkey.hash())
-            m = tx.digest_segwit_v0(i, pabtc.transaction.sighash_all, pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()))
+            m = tx.digest_segwit_v0(
+                i,
+                pabtc.transaction.sighash_all,
+                pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()),
+            )
             s = self.prikey.sign_ecdsa_der(m)
             s.append(pabtc.transaction.sighash_all)
             e.witness = [s, self.pubkey.sec()]
@@ -247,7 +251,11 @@ class Signerp2wpkh(Signer):
     def sign(self, tx: pabtc.transaction.Transaction) -> None:
         # See: https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki#p2wpkh
         for i, e in enumerate(tx.vin):
-            m = tx.digest_segwit_v0(i, pabtc.transaction.sighash_all, pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()))
+            m = tx.digest_segwit_v0(
+                i,
+                pabtc.transaction.sighash_all,
+                pabtc.script.ScriptPubKey.p2pkh(self.pubkey.hash()),
+            )
             s = self.prikey.sign_ecdsa_der(m)
             s.append(pabtc.transaction.sighash_all)
             e.witness = [s, self.pubkey.sec()]
@@ -357,6 +365,8 @@ class Wallet:
             txin = pabtc.transaction.TxIn(utxo.out_point, bytearray(), 0xffffffff, [])
             tx.vin.append(txin)
             sender_value += utxo.out.value
+            # Sign the transaction with the current set of inputs to estimate the change value accurately.
+            self.signer.sign(tx)
             change_value = sender_value - accept_value - tx.vbytes() * fr
             # How was the dust limit of 546 satoshis was chosen?
             # See: https://bitcoin.stackexchange.com/questions/86068
@@ -382,6 +392,8 @@ class Wallet:
             txin = pabtc.transaction.TxIn(utxo.out_point, bytearray(), 0xffffffff, [])
             tx.vin.append(txin)
             sender_value += utxo.out.value
+        # Sign the transaction with the current set of inputs to estimate the change value accurately.
+        self.signer.sign(tx)
         accept_value = sender_value - tx.vbytes() * fr
         assert accept_value >= 546
         tx.vout[0].value = accept_value
