@@ -18,12 +18,12 @@ $ python -m pip install --editable .
 
 By default, pabtc is configured on the develop. To switch networks, use `pabtc.config.current = pabtc.config.mainnet`.
 
-**example/addr.py**
+**example/address.py**
 
 Calculate the address from a private key.
 
 ```sh
-$ python example/addr.py --net mainnet --prikey 1
+$ python example/address.py --net mainnet --prikey 1
 
 # p2pkh       1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH
 # p2sh-p2wpkh 3JvL6Ymt8MVWiCNHC7oWU6nLeHNJKLZGLN
