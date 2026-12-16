@@ -14,7 +14,7 @@ prikey = pabtc.secp256k1_key.PriKey(int(args.prikey, 0))
 pubkey = prikey.pubkey()
 
 if args.sig == '':
-    print(pabtc.core.Message(args.msg).sign(prikey))
+    print(pabtc.misc.Message(args.msg).sign(prikey))
 
 if args.sig != '':
-    print(pabtc.core.Message(args.msg).pubkey(args.sig) == pubkey)
+    print(pabtc.misc.Message(args.msg).pubkey(args.sig) == pubkey)

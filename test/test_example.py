@@ -6,7 +6,7 @@ def call(c: str):
 
 
 def test_addr():
-    call('python example/addr.py --net mainnet --prikey 1')
+    call('python example/address.py --net mainnet --prikey 1')
 
 
 def test_message():
