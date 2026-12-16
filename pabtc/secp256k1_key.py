@@ -81,8 +81,7 @@ class PriKey:
     def sign_schnorr(self, data: bytearray) -> bytearray:
         # Sign a 32-byte data segment, returns the signature.
         assert len(data) == 32
-        m = pabtc.secp256k1.Fr(int.from_bytes(data))
-        r, s = pabtc.secp256k1_schnorr.sign(pabtc.secp256k1.Fr(self.n), m)
+        r, s = pabtc.secp256k1_schnorr.sign(pabtc.secp256k1.Fr(self.n), data)
         return bytearray(r.x.n.to_bytes(32) + s.n.to_bytes(32))
 
     def tr(self, merkle: bytearray) -> PriKey:

@@ -30,25 +30,25 @@ def hash(name: str, data: bytearray) -> bytearray:
     return out
 
 
-def sign(prikey: pabtc.secp256k1.Fr, m: pabtc.secp256k1.Fr) -> tuple[pabtc.secp256k1.Pt, pabtc.secp256k1.Fr]:
+def sign(prikey: pabtc.secp256k1.Fr, m: bytearray) -> tuple[pabtc.secp256k1.Pt, pabtc.secp256k1.Fr]:
     # Sign message m with private key prikey.
     prikey = prikey_implicit(prikey)
     pubkey = pabtc.secp256k1.G * prikey
     k = prikey_implicit(pabtc.secp256k1.Fr.random())
     r = pabtc.secp256k1.G * k
-    e_data = bytearray(r.x.n.to_bytes(32) + pubkey.x.n.to_bytes(32) + m.n.to_bytes(32))
+    e_data = bytearray(r.x.n.to_bytes(32) + pubkey.x.n.to_bytes(32) + m)
     e_hash = hash('BIP0340/challenge', e_data)
     e = pabtc.secp256k1.Fr(int.from_bytes(e_hash))
     s = k + e * prikey
     return r, s
 
 
-def verify(pubkey: pabtc.secp256k1.Pt, m: pabtc.secp256k1.Fr, r: pabtc.secp256k1.Pt, s: pabtc.secp256k1.Fr) -> bool:
+def verify(pubkey: pabtc.secp256k1.Pt, m: bytearray, r: pabtc.secp256k1.Pt, s: pabtc.secp256k1.Fr) -> bool:
     # Verify signature (r, s) on message m with public key pubkey.
     if r == pabtc.secp256k1.I or r.y.n & 1:
         return False
     pubkey = pubkey_implicit(pubkey)
-    e_data = bytearray(r.x.n.to_bytes(32) + pubkey.x.n.to_bytes(32) + m.n.to_bytes(32))
+    e_data = bytearray(r.x.n.to_bytes(32) + pubkey.x.n.to_bytes(32) + m)
     e_hash = hash('BIP0340/challenge', e_data)
     e = pabtc.secp256k1.Fr(int.from_bytes(e_hash))
     return pabtc.secp256k1.G * s == r + pubkey * e
