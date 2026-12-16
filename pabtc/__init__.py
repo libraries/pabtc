@@ -12,6 +12,7 @@ from . import opcode
 from . import rate
 from . import ripemd160
 from . import rpc
+from . import script
 from . import secp256k1_ecdsa
 from . import secp256k1_key
 from . import secp256k1_schnorr
