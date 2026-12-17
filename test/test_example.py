@@ -5,8 +5,12 @@ def call(c: str):
     return subprocess.run(c, check=True, shell=True)
 
 
-def test_addr():
+def test_address():
     call('python example/address.py --net mainnet --prikey 1')
+
+
+def test_ledger_os_randomness():
+    call('python example/ledger_os_randomness.py')
 
 
 def test_message():

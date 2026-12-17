@@ -31,6 +31,15 @@ $ python example/address.py --net mainnet --prikey 1
 # p2tr        bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9
 ```
 
+**example/ledger_os_randomness.py**
+
+Demonstrates the Ledger Taproot nonce-bias attack using synthetic keys and signatures. This example shows how biased nonces can leak private key information and how lattice reduction can recover the private key after collecting enough signatures.
+
+```sh
+$ pip install fpylll # Install the fpylll library for lattice reduction
+$ python example/ledger_os_randomness.py
+```
+
 **example/message.py**
 
 Sign a message with the private key and verify it. Actually, only the public key is needed to verify the signature, but to simplify the process, this example will still ask you to provide the private key and then calculate the public key from the private key.
