@@ -37,6 +37,7 @@ def wait(txid: str):
         if r['in_active_chain']:
             break
 
+
 # =============================================================================
 # Blockchain RPCs
 # =============================================================================
@@ -346,6 +347,7 @@ def sign_raw_transaction_with_key(
     prevtxs: list[dict] = [],
     sighashtype: str = 'ALL',
 ) -> dict:
+    assert pabtc.config.current == pabtc.config.develop
     return call('signrawtransactionwithkey', [hexstring, privkeys, prevtxs, sighashtype])
 
 
@@ -385,8 +387,9 @@ def get_index_info(index_name: str | None = None) -> dict:
     return call('getindexinfo', [index_name])
 
 
-def sign_message_with_privkey(prikey: str, message: str) -> str:
-    return call('signmessagewithprivkey', [prikey, message])
+def sign_message_with_privkey(privkey: str, message: str) -> str:
+    assert pabtc.config.current == pabtc.config.develop
+    return call('signmessagewithprivkey', [privkey, message])
 
 
 def validate_address(address: str) -> dict:
@@ -512,6 +515,7 @@ def import_multi(requests: list[dict], options: dict) -> list[dict]:
 
 
 def import_privkey(privkey: str, label: str, rescan: bool = True) -> None:
+    assert pabtc.config.current == pabtc.config.develop
     return call('importprivkey', [privkey, label, rescan])
 
 
@@ -723,10 +727,12 @@ def wallet_lock() -> None:
 
 
 def wallet_passphrase(passphrase: str, timeout: int) -> None:
+    assert pabtc.config.current == pabtc.config.develop
     return call('walletpassphrase', [passphrase, timeout])
 
 
 def wallet_passphrase_change(oldpassphrase: str, newpassphrase: str) -> None:
+    assert pabtc.config.current == pabtc.config.develop
     return call('walletpassphrasechange', [oldpassphrase, newpassphrase])
 
 
