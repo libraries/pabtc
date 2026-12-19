@@ -16,12 +16,14 @@ develop = pabtc.objectdict.ObjectDict({
         'bech32': 'bcrt',
     },
     'wallet': {
+        'analyzer': {
+            # Make sure fee_rate <= fee_rate_max.
+            'fee_rate_max': 9,
+            # Make sure fee_rate >= fee_rate_min.
+            'fee_rate_min': 0,
+        },
         # Satoshi per vbyte. Zero means to use the node's fee estimation.
         'fee_rate': 0,
-        # Make sure fee_rate <= fee_rate_max.
-        'fee_rate_max': 9,
-        # Make sure fee_rate >= fee_rate_min.
-        'fee_rate_min': 0,
     }
 })
 
@@ -41,9 +43,11 @@ mainnet = pabtc.objectdict.ObjectDict({
         'bech32': 'bc',
     },
     'wallet': {
+        'analyzer': {
+            'fee_rate_max': 9,
+            'fee_rate_min': 0,
+        },
         'fee_rate': 0,
-        'fee_rate_max': 9,
-        'fee_rate_min': 0,
     }
 })
 
@@ -63,9 +67,11 @@ testnet = pabtc.objectdict.ObjectDict({
         'bech32': 'tb',
     },
     'wallet': {
+        'analyzer': {
+            'fee_rate_max': 9,
+            'fee_rate_min': 0,
+        },
         'fee_rate': 0,
-        'fee_rate_max': 9,
-        'fee_rate_min': 0,
     }
 })
 

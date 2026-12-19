@@ -15,7 +15,7 @@ class Analyzer:
     def __init__(self, tx: pabtc.transaction.Transaction) -> None:
         self.tx = tx
 
-    def analyze_mining_fee(self) -> None:
+    def analyze_mining_fee_rate(self) -> None:
         # Make sure the transaction fee is less than N satoshi per byte. An excessive fee, also called an absurd fee,
         # is any fee rate that's significantly higher than the amount that fee rate estimators currently expect is
         # necessary to get a transaction confirmed in the next block.
@@ -26,8 +26,8 @@ class Analyzer:
             sender_value += o.value
         for e in self.tx.vout:
             output_value += e.value
-        assert sender_value - output_value >= self.tx.vbytes() * pabtc.config.current.wallet.fee_rate_min
-        assert sender_value - output_value <= self.tx.vbytes() * pabtc.config.current.wallet.fee_rate_max
+        assert sender_value - output_value >= self.tx.vbytes() * pabtc.config.current.wallet.analyzer.fee_rate_min
+        assert sender_value - output_value <= self.tx.vbytes() * pabtc.config.current.wallet.analyzer.fee_rate_max
 
     def analyze_output_script_pubkey(self) -> None:
         # Make sure the output script is a valid and recognized script type. This helps prevent sending funds to
@@ -37,7 +37,7 @@ class Analyzer:
             assert pabtc.address.from_script_pubkey(script)
 
     def analyze(self) -> None:
-        self.analyze_mining_fee()
+        self.analyze_mining_fee_rate()
         self.analyze_output_script_pubkey()
 
 
