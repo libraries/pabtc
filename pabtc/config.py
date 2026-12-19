@@ -17,6 +17,9 @@ develop = pabtc.objectdict.ObjectDict({
     },
     'wallet': {
         'analyzer': {
+            'enable_fee_rate': True,
+            'enable_output_script_pubkey': True,
+            'enable_secondary_confirm': False,
             # Make sure fee_rate <= fee_rate_max.
             'fee_rate_max': 9,
             # Make sure fee_rate >= fee_rate_min.
@@ -44,6 +47,9 @@ mainnet = pabtc.objectdict.ObjectDict({
     },
     'wallet': {
         'analyzer': {
+            'enable_fee_rate': True,
+            'enable_output_script_pubkey': True,
+            'enable_secondary_confirm': True,
             'fee_rate_max': 9,
             'fee_rate_min': 0,
         },
@@ -68,6 +74,9 @@ testnet = pabtc.objectdict.ObjectDict({
     },
     'wallet': {
         'analyzer': {
+            'enable_fee_rate': True,
+            'enable_output_script_pubkey': True,
+            'enable_secondary_confirm': False,
             'fee_rate_max': 9,
             'fee_rate_min': 0,
         },

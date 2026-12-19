@@ -6,6 +6,7 @@ import requests
 import pabtc.address
 import pabtc.config
 import pabtc.denomination
+import pabtc.pretty
 import pabtc.rpc
 import pabtc.transaction
 
@@ -15,7 +16,7 @@ class Analyzer:
     def __init__(self, tx: pabtc.transaction.Transaction) -> None:
         self.tx = tx
 
-    def analyze_mining_fee_rate(self) -> None:
+    def analyze_fee_rate(self) -> None:
         # Make sure the transaction fee is less than N satoshi per byte. An excessive fee, also called an absurd fee,
         # is any fee rate that's significantly higher than the amount that fee rate estimators currently expect is
         # necessary to get a transaction confirmed in the next block.
@@ -36,9 +37,40 @@ class Analyzer:
             script = output.script_pubkey
             assert pabtc.address.from_script_pubkey(script)
 
+    def analyze_secondary_confirm(self) -> None:
+        # Ask the user for secondary confirmation before broadcasting the transaction. This is useful for manual review
+        # of the transaction details, including the addresses involved and the fees.
+        user: dict[str, int] = {}
+        for txin in self.tx.vin:
+            output = txin.out_point.load()
+            addr = pabtc.address.from_script_pubkey(output.script_pubkey)
+            user[addr] = user.get(addr, 0) - output.value
+        for output in self.tx.vout:
+            addr = pabtc.address.from_script_pubkey(output.script_pubkey)
+            user[addr] = user.get(addr, 0) + output.value
+
+        table = pabtc.pretty.Table()
+        table.head = ['Address', 'Net Change (Bitcoin)']
+        for addr in sorted((e for e in user if user[e] < 0), key=user.__getitem__):
+            table.body.append([addr, f'{user[addr] / pabtc.denomination.bitcoin:+.8f}'])
+        for addr in sorted((e for e in user if user[e] > 0), key=user.__getitem__, reverse=True):
+            table.body.append([addr, f'{user[addr] / pabtc.denomination.bitcoin:+.8f}'])
+        table.body.append(['mining fee', f'{-sum(user.values()) / pabtc.denomination.bitcoin:+.8f}'])
+        table.print()
+        while True:
+            answer = input('Continue? [y/n]: ')
+            if answer == 'y':
+                return
+            if answer == 'n':
+                raise RuntimeError('Transaction rejected by user')
+
     def analyze(self) -> None:
-        self.analyze_mining_fee_rate()
-        self.analyze_output_script_pubkey()
+        if pabtc.config.current.wallet.analyzer.enable_fee_rate:
+            self.analyze_fee_rate()
+        if pabtc.config.current.wallet.analyzer.enable_output_script_pubkey:
+            self.analyze_output_script_pubkey()
+        if pabtc.config.current.wallet.analyzer.enable_secondary_confirm:
+            self.analyze_secondary_confirm()
 
 
 class Utxo:

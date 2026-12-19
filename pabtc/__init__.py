@@ -10,6 +10,7 @@ from . import misc
 from . import mnemonic
 from . import objectdict
 from . import opcode
+from . import pretty
 from . import rate
 from . import ripemd160
 from . import rpc
