@@ -19,6 +19,7 @@ pabtc.config.current = pabtc.config.mainnet
 parser = argparse.ArgumentParser()
 parser.add_argument('--puzzle', type=int, default=71, help='Puzzle difficulty')
 parser.add_argument('--puzzle-addr', type=str, default='1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU', help='Puzzle address')
+parser.add_argument('--wallet-addr', type=str, default='1Bkk8Qw2c4wVfaAPkrbmChGkkNiVqaB6op', help='Wallet address')
 parser.add_argument('--number', type=int, default=0, help='')
 args = parser.parse_args()
 
@@ -37,4 +38,6 @@ for i in range(1 << 256):
     pubkey_hash = pubkey.hash()
     if pubkey_hash == puzzle_pubkey_hash:
         print(prikey.hex(), puzzle_addr)
+        user = pabtc.wallet.Wallet(pabtc.wallet.Signerp2pkh(prikey))
+        user.transfer_all(pabtc.address.into_script_pubkey(args.wallet_addr))
         break
